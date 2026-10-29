@@ -1,0 +1,64 @@
+# Front door for copyparty: every request must carry a valid jfauth session.
+# ${IDP_KEY_HEADER} is filled in from .env when the container starts.
+
+# Behind the Pi proxy (and cloudflared on the Pi), take the client's real IP
+# from X-Forwarded-For so logs and jfauth's rate limit see the right address.
+set_real_ip_from 192.168.1.0/24;
+set_real_ip_from 127.0.0.1;
+real_ip_header X-Forwarded-For;
+real_ip_recursive on;
+
+map $http_x_forwarded_proto $fwd_proto {
+    default $scheme;
+    https   https;
+}
+
+server {
+    listen 80;
+    # Relative redirects, so the login redirect keeps whatever host and port
+    # the client used (LAN :8097 or https via the Pi).
+    absolute_redirect off;
+
+    # copyparty uploads in POSTs of at most 64 MiB (u2sz); stream them through.
+    client_max_body_size 100m;
+    proxy_request_buffering off;
+    proxy_buffering off;
+    proxy_read_timeout 300s;
+    proxy_send_timeout 300s;
+
+    location /_jfauth/ {
+        proxy_pass http://jfauth:8080;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto $fwd_proto;
+    }
+
+    location = /_jfauth/check {
+        internal;
+        proxy_pass http://jfauth:8080;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
+    location / {
+        auth_request /_jfauth/check;
+        auth_request_set $auth_user $upstream_http_x_auth_user;
+        auth_request_set $auth_group $upstream_http_x_auth_group;
+        error_page 401 = @login;
+
+        proxy_pass http://copyparty:3923;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $fwd_proto;
+        # These replace anything the client sent under the same names.
+        proxy_set_header X-Idp-User $auth_user;
+        proxy_set_header X-Idp-Group $auth_group;
+        proxy_set_header ${IDP_KEY_HEADER} 1;
+    }
+
+    location @login {
+        return 302 /_jfauth/login?next=$request_uri;
+    }
+}

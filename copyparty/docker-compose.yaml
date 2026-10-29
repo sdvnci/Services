@@ -1,12 +1,46 @@
 services:
+  # Only nginx is published. It checks every request with jfauth (Jellyfin
+  # logins) and passes the username to copyparty in trusted headers.
+  nginx:
+    container_name: copyparty_nginx
+    image: nginx:1.29-alpine
+    environment:
+      - IDP_KEY_HEADER=${IDP_KEY_HEADER}
+    ports:
+      - ${HTTP_PORT}:80
+    volumes:
+      - "./nginx:/etc/nginx/templates:ro"
+    networks:
+      default:
+        ipv4_address: 172.30.123.10
+    depends_on:
+      - jfauth
+      - copyparty
+    restart: unless-stopped
+
+  jfauth:
+    container_name: copyparty_jfauth
+    image: python:3.13-alpine
+    user: ${PUID}:${PGID}
+    command: ["python", "-I", "/app/jfauth.py"]
+    environment:
+      - TZ=${TZ}
+      - JELLYFIN_URL=${JELLYFIN_URL}
+      - SITE_NAME=${SITE_NAME}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - "./jfauth:/app:ro"
+    restart: unless-stopped
+
   copyparty:
     container_name: copyparty
-    env_file: .env
     image: copyparty/ac:latest
     user: ${PUID}:${PGID}
-
-    ports:
-      - ${HTTP_PORT}:3923
+    environment:
+      - TZ=${TZ}
+    # Only accept identity headers that also carry the secret header name.
+    command: ["--idp-h-key", "${IDP_KEY_HEADER}"]
 
     # Everything users upload lands in UPLOAD_DIR, which Jellyfin reads through
     # its existing /media mount. Nothing else on the media drive is exposed.
@@ -14,3 +48,10 @@ services:
       - "./config:/cfg"
       - "${UPLOAD_DIR}:/w"
     restart: unless-stopped
+
+networks:
+  default:
+    ipam:
+      config:
+        # Fixed so copyparty can trust identity headers from nginx's address only.
+        - subnet: 172.30.123.0/24

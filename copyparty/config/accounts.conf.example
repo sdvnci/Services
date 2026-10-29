@@ -1,5 +1,0 @@
-# Copy to accounts.conf (chmod 600). One line per user; every account can
-# browse and upload. Restart after editing: docker compose restart copyparty
-[accounts]
-  admin: CHANGE-ME
-  alice: CHANGE-ME
