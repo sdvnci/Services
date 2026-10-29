@@ -1,0 +1,4 @@
+config/
+database/
+.env
+admin-password.txt
