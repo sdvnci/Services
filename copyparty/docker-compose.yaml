@@ -1,0 +1,16 @@
+services:
+  copyparty:
+    container_name: copyparty
+    env_file: .env
+    image: copyparty/ac:latest
+    user: ${PUID}:${PGID}
+
+    ports:
+      - ${HTTP_PORT}:3923
+
+    # Everything users upload lands in UPLOAD_DIR, which Jellyfin reads through
+    # its existing /media mount. Nothing else on the media drive is exposed.
+    volumes:
+      - "./config:/cfg"
+      - "${UPLOAD_DIR}:/w"
+    restart: unless-stopped

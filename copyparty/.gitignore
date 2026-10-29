@@ -1,0 +1,4 @@
+.env
+config/accounts.conf
+config/hist/
+config/copyparty/
