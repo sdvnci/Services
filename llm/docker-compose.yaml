@@ -6,15 +6,26 @@ services:
   llama:
     container_name: llama
     image: ghcr.io/ggml-org/llama.cpp@sha256:76af7ee470093727cb66db78368935b027b965df8a6c4dc4ca6e782c1cd0cfac # server-vulkan, build 11977
-    # Long syntax because the by-path name contains colons.
+    # Both GPUs are passed in, but llama.cpp is pointed at the one whose name
+    # matches GPU_NAME. The cards' PCI addresses change whenever hardware is
+    # moved around, so selecting by name is the only stable way.
     devices:
-      - source: ${GPU_RENDER_NODE}
-        target: /dev/dri/renderD128
-        permissions: rwm
+      - /dev/dri:/dev/dri
     group_add:
       - ${RENDER_GID}
     volumes:
       - "./models:/models:ro"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        dev=$$(/app/llama-server --list-devices 2>&1 | grep -m1 "$$GPU_NAME" | cut -d: -f1 | tr -d ' ')
+        [ -n "$$dev" ] || { echo "no GPU matching '$$GPU_NAME'" >&2; exit 1; }
+        echo "using $$dev ($$GPU_NAME)"
+        exec /app/llama-server --device "$$dev" "$$@"
+      - llama-server
+    environment:
+      - GPU_NAME=${GPU_NAME}
     command:
       - --model
       - /models/${MODEL_FILE}
