@@ -1,0 +1,67 @@
+services:
+  # llama.cpp on the Arc B580 via Vulkan. Only the B580's render node is passed
+  # in, so the A770 (Jellyfin, games) is never touched. The B580's slot only
+  # runs at PCIe x2, so MoE experts that don't fit in VRAM stay in system RAM
+  # and run on the CPU (--n-cpu-moe) instead of being copied to the GPU.
+  llama:
+    container_name: llama
+    image: ghcr.io/ggml-org/llama.cpp@sha256:76af7ee470093727cb66db78368935b027b965df8a6c4dc4ca6e782c1cd0cfac # server-vulkan, build 11977
+    # Long syntax because the by-path name contains colons.
+    devices:
+      - source: ${GPU_RENDER_NODE}
+        target: /dev/dri/renderD128
+        permissions: rwm
+    group_add:
+      - ${RENDER_GID}
+    volumes:
+      - "./models:/models:ro"
+    command:
+      - --model
+      - /models/${MODEL_FILE}
+      - --alias
+      - ${MODEL_ALIAS}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --n-gpu-layers
+      - "999"
+      # Number of layers whose experts stay in RAM; lower = more on the GPU.
+      - --n-cpu-moe
+      - ${N_CPU_MOE}
+      - --ctx-size
+      - ${CTX_SIZE}
+      - --flash-attn
+      - "on"
+      - --jinja
+      - --threads
+      - ${THREADS}
+      - --api-key
+      - ${LLAMA_API_KEY}
+      # Don't copy RAM-resident expert weights to the GPU for prompt batches;
+      # over the B580's x2 link that's slower than doing them on the CPU.
+      - --no-op-offload
+    # API for local tools only; the chat UI talks to it over the internal network.
+    ports:
+      - 127.0.0.1:8090:8080
+    restart: unless-stopped
+
+  webui:
+    container_name: open-webui
+    image: ghcr.io/open-webui/open-webui:v0.12.4
+    environment:
+      - TZ=${TZ}
+      - OPENAI_API_BASE_URL=http://llama:8080/v1
+      - OPENAI_API_KEY=${LLAMA_API_KEY}
+      - ENABLE_OLLAMA_API=false
+      # The first account created becomes the admin; later sign-ups wait for
+      # approval.
+      - DEFAULT_USER_ROLE=pending
+      - WEBUI_SECRET_KEY=${WEBUI_SECRET_KEY}
+    volumes:
+      - "./webui:/app/backend/data"
+    ports:
+      - ${WEBUI_PORT}:8080
+    depends_on:
+      - llama
+    restart: unless-stopped
