@@ -1,5 +1,4 @@
-# Front door for copyparty: every request must carry a valid jfauth session.
-# ${IDP_KEY_HEADER} is filled in from .env when the container starts.
+# Front door for FileBrowser: every request must carry a valid jfauth session.
 
 # Behind the Pi proxy (and cloudflared on the Pi), take the client's real IP
 # from X-Forwarded-For so logs and jfauth's rate limit see the right address.
@@ -19,7 +18,7 @@ server {
     # the client used (LAN :8097 or https via the Pi).
     absolute_redirect off;
 
-    # copyparty uploads in POSTs of at most 64 MiB (u2sz); stream them through.
+    # FileBrowser uploads in chunks of uploadChunkSizeMb (config.yaml); stream them.
     client_max_body_size 100m;
     proxy_request_buffering off;
     proxy_buffering off;
@@ -46,7 +45,7 @@ server {
         auth_request_set $auth_group $upstream_http_x_auth_group;
         error_page 401 = @login;
 
-        proxy_pass http://copyparty:3923;
+        proxy_pass http://filebrowser:80;
         proxy_http_version 1.1;
         proxy_set_header Connection "";
         proxy_set_header Host $host;
@@ -55,7 +54,6 @@ server {
         # These replace anything the client sent under the same names.
         proxy_set_header X-Idp-User $auth_user;
         proxy_set_header X-Idp-Group $auth_group;
-        proxy_set_header ${IDP_KEY_HEADER} 1;
     }
 
     location @login {

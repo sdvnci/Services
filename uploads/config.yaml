@@ -1,0 +1,52 @@
+# FileBrowser Quantum. Logins come from jfauth via nginx (Jellyfin accounts);
+# there are no FileBrowser passwords.
+server:
+  disableUpdateCheck: true
+  cacheDir: /home/filebrowser/data/state/cache
+  database:
+    path: /home/filebrowser/data/state/database.sqlite
+  filesystem:
+    createFilePermission: "644"
+    createDirectoryPermission: "755"
+  sources:
+    - path: /srv/uploads
+      name: Uploads
+      config:
+        private: true                 # no share links
+        defaultEnabled: true
+        defaultUserScope: "/"
+        # Everyone can browse, download and upload, but not rename, overwrite
+        # or delete. Jellyfin admins get admin rights and can do all of it.
+        defaultPermissions:
+          view: true
+          download: true
+          create: true
+          modify: false
+          delete: false
+          configured: true
+
+auth:
+  methods:
+    proxy:
+      enabled: true
+      header: X-Idp-User
+      groupsClaim: X-Idp-Group
+      adminGroup: admins
+      logoutRedirectUrl: /_jfauth/logout
+    password:
+      enabled: false
+
+frontend:
+  name: Jellyfin Uploads
+  disableDefaultLinks: true
+
+userDefaults:
+  fileLoading:
+    # Each upload request stays well under Cloudflare's 100 MB limit.
+    uploadChunkSizeMb: 50
+  account:
+    loginMethod: proxy
+
+http:
+  port: 80
+  trustProxyHeaders: true

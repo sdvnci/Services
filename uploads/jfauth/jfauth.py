@@ -1,4 +1,4 @@
-"""Log in to copyparty with Jellyfin accounts.
+"""Log in to the upload site with Jellyfin accounts.
 
 nginx asks GET /_jfauth/check before every request (auth_request). This
 service answers 200 with X-Auth-User / X-Auth-Group for a valid session, or
