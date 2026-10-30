@@ -42,8 +42,8 @@ services:
     # Only accept identity headers that also carry the secret header name.
     command: ["--idp-h-key", "${IDP_KEY_HEADER}"]
 
-    # Everything users upload lands in UPLOAD_DIR, which Jellyfin reads through
-    # its existing /media mount. Nothing else on the media drive is exposed.
+    # Everything users upload lands in UPLOAD_DIR. Jellyfin mounts the same
+    # folder at /media/uploads; nothing else on the host is exposed here.
     volumes:
       - "./config:/cfg"
       - "${UPLOAD_DIR}:/w"
