@@ -43,10 +43,11 @@ services:
     command: ["--idp-h-key", "${IDP_KEY_HEADER}"]
 
     # Everything users upload lands in UPLOAD_DIR. Jellyfin mounts the same
-    # folder at /media/uploads; nothing else on the host is exposed here.
+    # folder at /media/uploads. POOL_MEDIA_DIR is the admin-only /pool volume.
     volumes:
       - "./config:/cfg"
       - "${UPLOAD_DIR}:/w"
+      - "${POOL_MEDIA_DIR}:/pool"
     restart: unless-stopped
 
 networks:
