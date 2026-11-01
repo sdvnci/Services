@@ -1,14 +1,15 @@
 services:
-  # llama.cpp on the Arc B580 via Vulkan. Only the B580's render node is passed
-  # in, so the A770 (Jellyfin, games) is never touched. The B580's slot only
-  # runs at PCIe x2, so MoE experts that don't fit in VRAM stay in system RAM
-  # and run on the CPU (--n-cpu-moe) instead of being copied to the GPU.
+  # llama.cpp via Vulkan, split by layers across the Arc A770 and B580. Only
+  # small activations cross between the cards, so the B580's PCIe x2 slot
+  # barely matters. MoE experts that don't fit in VRAM can be left in system
+  # RAM and run on the CPU (--n-cpu-moe).
   llama:
     container_name: llama
     image: ghcr.io/ggml-org/llama.cpp@sha256:76af7ee470093727cb66db78368935b027b965df8a6c4dc4ca6e782c1cd0cfac # server-vulkan, build 11977
-    # Both GPUs are passed in, but llama.cpp is pointed at the one whose name
-    # matches GPU_NAME. The cards' PCI addresses change whenever hardware is
-    # moved around, so selecting by name is the only stable way.
+    # All GPUs are passed in, and llama.cpp is pointed at the ones named in
+    # GPU_NAMES, in that order. The cards' PCI addresses (and so their Vulkan
+    # numbers) change whenever hardware is moved around, so selecting by name
+    # is the only stable way.
     devices:
       - /dev/dri:/dev/dri
     group_add:
@@ -19,13 +20,18 @@ services:
       - /bin/sh
       - -c
       - |
-        dev=$$(/app/llama-server --list-devices 2>&1 | grep -m1 "$$GPU_NAME" | cut -d: -f1 | tr -d ' ')
-        [ -n "$$dev" ] || { echo "no GPU matching '$$GPU_NAME'" >&2; exit 1; }
-        echo "using $$dev ($$GPU_NAME)"
-        exec /app/llama-server --device "$$dev" "$$@"
+        list=$$(/app/llama-server --list-devices 2>&1)
+        devs=
+        for name in $$(echo "$$GPU_NAMES" | tr ',' ' '); do
+          dev=$$(echo "$$list" | grep -m1 "$$name" | cut -d: -f1 | tr -d ' ')
+          [ -n "$$dev" ] || { echo "no GPU matching '$$name'" >&2; exit 1; }
+          devs=$${devs:+$$devs,}$$dev
+        done
+        echo "using $$devs ($$GPU_NAMES)"
+        exec /app/llama-server --device "$$devs" "$$@"
       - llama-server
     environment:
-      - GPU_NAME=${GPU_NAME}
+      - GPU_NAMES=${GPU_NAMES}
     command:
       - --model
       - /models/${MODEL_FILE}
@@ -37,6 +43,11 @@ services:
       - "8080"
       - --n-gpu-layers
       - "999"
+      # Share of layers per GPU, in GPU_NAMES order.
+      - --split-mode
+      - layer
+      - --tensor-split
+      - ${TENSOR_SPLIT}
       # Number of layers whose experts stay in RAM; lower = more on the GPU.
       - --n-cpu-moe
       - ${N_CPU_MOE}
@@ -49,8 +60,8 @@ services:
       - ${THREADS}
       - --api-key
       - ${LLAMA_API_KEY}
-      # Don't copy RAM-resident expert weights to the GPU for prompt batches;
-      # over the B580's x2 link that's slower than doing them on the CPU.
+      # If any experts are left in RAM, don't copy them to a GPU for prompt
+      # batches; over the B580's x2 link that's slower than the CPU.
       - --no-op-offload
     # API for local tools only; the chat UI talks to it over the internal network.
     ports:
