@@ -16,6 +16,7 @@ services:
       - ${RENDER_GID}
     volumes:
       - "./models:/models:ro"
+      - "./api-keys.txt:/run/api-keys.txt:ro"
     entrypoint:
       - /bin/sh
       - -c
@@ -58,8 +59,9 @@ services:
       - --jinja
       - --threads
       - ${THREADS}
-      - --api-key
-      - ${LLAMA_API_KEY}
+      # One key per line: Open WebUI's (LLAMA_API_KEY) plus external clients.
+      - --api-key-file
+      - /run/api-keys.txt
       # If any experts are left in RAM, don't copy them to a GPU for prompt
       # batches; over the B580's x2 link that's slower than the CPU.
       - --no-op-offload
@@ -69,9 +71,10 @@ services:
       - draft-mtp
       - --spec-draft-n-max
       - ${SPEC_DRAFT_N_MAX}
-    # API for local tools only; the chat UI talks to it over the internal network.
+    # Reachable on the LAN so the Pi can proxy it as llm.sdvnci.com; every
+    # request needs a key from api-keys.txt.
     ports:
-      - 127.0.0.1:8090:8080
+      - 8090:8080
     restart: unless-stopped
 
   webui:
