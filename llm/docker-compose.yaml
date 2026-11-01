@@ -54,6 +54,8 @@ services:
       - ${N_CPU_MOE}
       - --ctx-size
       - ${CTX_SIZE}
+      - --parallel
+      - ${PARALLEL}
       - --flash-attn
       - "on"
       - --jinja
