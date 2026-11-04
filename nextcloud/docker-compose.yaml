@@ -1,0 +1,61 @@
+services:
+  # Nextcloud (Apache) on the SSD. Served publicly as cloud.sdvnci.com through
+  # Pangolin, which terminates HTTPS; Newt reaches this on port ${HTTP_PORT}.
+  app:
+    container_name: nextcloud
+    image: nextcloud:33.0.10-apache
+    environment:
+      - TZ=${TZ}
+      - POSTGRES_HOST=db
+      - POSTGRES_DB=nextcloud
+      - POSTGRES_USER=nextcloud
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      - REDIS_HOST=redis
+      # First start only: creates the admin account and installs.
+      - NEXTCLOUD_ADMIN_USER=${ADMIN_USER}
+      - NEXTCLOUD_ADMIN_PASSWORD=${ADMIN_PASSWORD}
+      - NEXTCLOUD_TRUSTED_DOMAINS=${DOMAIN} ${LAN_HOST}
+      # Pangolin terminates TLS, so links and redirects must say https.
+      - OVERWRITEPROTOCOL=https
+      - OVERWRITECLIURL=https://${DOMAIN}
+      - TRUSTED_PROXIES=172.16.0.0/12 192.168.1.0/24
+      - PHP_UPLOAD_LIMIT=16G
+      - PHP_MEMORY_LIMIT=1G
+      - APACHE_BODY_LIMIT=0
+    volumes:
+      - "${DATA_DIR}/html:/var/www/html"
+    ports:
+      - ${HTTP_PORT}:80
+    depends_on:
+      - db
+      - redis
+    restart: unless-stopped
+
+  # Background jobs every 5 minutes (Nextcloud's recommended "Cron" mode).
+  cron:
+    container_name: nextcloud_cron
+    image: nextcloud:33.0.10-apache
+    entrypoint: /cron.sh
+    environment:
+      - TZ=${TZ}
+    volumes:
+      - "${DATA_DIR}/html:/var/www/html"
+    depends_on:
+      - app
+    restart: unless-stopped
+
+  db:
+    container_name: nextcloud_postgres
+    image: postgres:17-alpine
+    environment:
+      - POSTGRES_DB=nextcloud
+      - POSTGRES_USER=nextcloud
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+    volumes:
+      - "${DATA_DIR}/postgres:/var/lib/postgresql/data"
+    restart: unless-stopped
+
+  redis:
+    container_name: nextcloud_redis
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped

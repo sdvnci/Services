@@ -1,18 +1,49 @@
 services:
+  # GitLab CE on the SSD. Served publicly as gitlab.sdvnci.com through Pangolin,
+  # which terminates HTTPS; git over SSH goes through a raw TCP resource on the
+  # same port (2222) as on the LAN, so clone URLs work in both places.
   gitlab:
-    image: gitlab/gitlab-ce:18.10.5-ce.0
-    container_name: Gitlab
-    hostname: "gitlab.example.com"
-
-    env_file:
-      - .env
+    container_name: gitlab
+    image: gitlab/gitlab-ce:19.5.3-ce.0
+    hostname: ${DOMAIN}
+    environment:
+      TZ: ${TZ}
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'https://${DOMAIN}'
+        # TLS ends at Pangolin; serve plain HTTP inside.
+        nginx['listen_port'] = 80
+        nginx['listen_https'] = false
+        letsencrypt['enable'] = false
+        nginx['real_ip_trusted_addresses'] = ['172.16.0.0/12', '192.168.1.0/24']
+        nginx['real_ip_header'] = 'X-Forwarded-For'
+        nginx['real_ip_recursive'] = 'on'
+        nginx['client_max_body_size'] = '0'
+        gitlab_rails['gitlab_shell_ssh_port'] = ${SSH_PORT}
+        gitlab_rails['time_zone'] = '${TZ}'
+        # Personal instance: no open sign-ups, smaller memory footprint.
+        gitlab_rails['gitlab_signup_enabled'] = false
+        puma['worker_processes'] = 2
+        sidekiq['concurrency'] = 10
+        prometheus_monitoring['enable'] = false
     ports:
-      - "6000:80"
-      - "6443:443"
-      - "22:22"
+      - ${HTTP_PORT}:80
+      - ${SSH_PORT}:22
     volumes:
-      - "$GITLAB_HOME/config:/etc/gitlab"
-      - "$GITLAB_HOME/logs:/var/log/gitlab"
-      - "$GITLAB_HOME/data:/var/opt/gitlab"
+      - "${DATA_DIR}/config:/etc/gitlab"
+      - "${DATA_DIR}/logs:/var/log/gitlab"
+      - "${DATA_DIR}/data:/var/opt/gitlab"
     shm_size: "256m"
+    restart: unless-stopped
+
+  # Runs CI jobs, each in a throwaway container on the host's Docker. Jobs can
+  # use the host's Docker too (to build images), so anyone who can run CI here
+  # effectively controls the server: keep sign-ups off.
+  runner:
+    container_name: gitlab-runner
+    image: gitlab/gitlab-runner:alpine-v19.5.2
+    volumes:
+      - "${DATA_DIR}/runner:/etc/gitlab-runner"
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - gitlab
     restart: unless-stopped

@@ -103,19 +103,21 @@ docker compose up -d
 </table>
 
 
-### ownCloud
+### Nextcloud
 
-File sync and share platform.
+File sync and share platform, with PostgreSQL, Valkey and a cron container for background jobs. Everything lives under `DATA_DIR` on the SSD. Served as cloud.sdvnci.com through Pangolin, which terminates HTTPS.
 
 | Port | Service |
 |------|---------|
-| 5045 (configurable) | Web UI |
+| 8081 (configurable) | Web UI (HTTP) |
 
 ```
-cd owncloud
-cp .env.example .env
+cd nextcloud
+cp .env.example .env   # set ADMIN_PASSWORD and DB_PASSWORD
 docker compose up -d
 ```
+
+> The admin account is created from `.env` on the first start only; change its password in Nextcloud afterwards.
 
 ### Pi-hole
 
@@ -206,9 +208,17 @@ sudo firewall-cmd --reload
 
 ### Gitlab CE
 
-Gitlab CE instance. Especially useful with the decline of Github as a service.
+Gitlab CE instance. Especially useful with the decline of Github as a service. Served as gitlab.sdvnci.com through Pangolin, which terminates HTTPS; git over SSH uses a raw TCP resource on the same port as the LAN. Includes a CI runner that starts each job in its own container on the host's Docker (4 at once). Jobs can use the host's Docker, so sign-ups stay disabled.
 
 | Port | Service |
 |------|---------|
-| 6000 | Web UI (HTTP) |
-| 6443 | Web UI (HTTPS) |
+| 8929 | Web UI (HTTP) |
+| 2222 | Git over SSH |
+
+```
+cd gitlab
+cp .env.example .env
+docker compose up -d
+```
+
+> The initial `root` password is in `$DATA_DIR/config/initial_root_password` for 24 hours after the first start. Register the runner with a token from Admin → CI/CD → Runners → New instance runner: `docker exec gitlab-runner gitlab-runner register --url http://192.168.1.150:8929 --clone-url http://192.168.1.150:8929 --token <token> --executor docker --docker-image alpine:3.22 --docker-volumes /var/run/docker.sock:/var/run/docker.sock`, then set `concurrent = 4` in `$DATA_DIR/runner/config.toml`.
