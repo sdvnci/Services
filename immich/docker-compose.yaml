@@ -15,6 +15,10 @@ services:
       - .env
     ports:
       - "2283:2283"
+    # "shared" lets other stacks (Nextcloud) reach this as http://immich_server:2283.
+    networks:
+      - default
+      - shared
     depends_on:
       - redis
       - database
@@ -63,6 +67,10 @@ services:
       - ${DB_DATA_LOCATION}:/var/lib/postgresql/data
     shm_size: 128mb
     restart: always
+
+networks:
+  shared:
+    external: true
 
 volumes:
   model-cache:

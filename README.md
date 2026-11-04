@@ -119,6 +119,8 @@ docker compose up -d
 
 > The admin account is created from `.env` on the first start only; change its password in Nextcloud afterwards.
 
+> Nextcloud and Immich share the external `shared` Docker network (create it once with `docker network create shared`), so they reach each other as `http://immich_server:2283` and `http://nextcloud`.
+
 ### Pi-hole
 
 Network-wide ad blocking DNS server. Configured to run on the lancache network as an upstream DNS resolver.
