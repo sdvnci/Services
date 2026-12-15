@@ -240,6 +240,25 @@
     var dur=ytDur(e.RunTimeTicks);
     if(dur){ var d=document.createElement('span'); d.className='tv-yt-dur'; d.textContent=dur; th.appendChild(d); }
     a.appendChild(th);
+    var vid = (e.ProviderIds && e.ProviderIds.youtube) || ((/\[([A-Za-z0-9_-]{11})\]\//.exec(e.Path||'')||[])[1]);
+    if(vid){
+      var dl=document.createElement('button'); dl.type='button'; dl.className='tv-yt-dl'; dl.title='Download'; dl.setAttribute('aria-label','Download '+(e.Name||''));
+      dl.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>';
+      dl.addEventListener('click', function(ev){
+        ev.preventDefault(); ev.stopPropagation();
+        if(dl.dataset.busy) return;
+        dl.dataset.busy='1';
+        fetch(ApiClient.getUrl('YouTubeSync/download-link/'+vid), {headers:{'Authorization':'MediaBrowser Token="'+ApiClient.accessToken()+'"'}})
+          .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+          .then(function(j){
+            var url=ApiClient.getUrl('YouTubeSync/download/'+vid,{exp:j.exp,sig:j.sig});
+            var link=document.createElement('a'); link.href=url; link.download=''; link.style.display='none';
+            document.body.appendChild(link); link.click();
+            setTimeout(function(){ link.remove(); delete dl.dataset.busy; }, 1500);
+          })['catch'](function(err){ delete dl.dataset.busy; console.warn('download failed', err); });
+      });
+      th.appendChild(dl);
+    }
     var ti=document.createElement('div'); ti.className='tv-yt-title'; ti.textContent=e.Name||''; a.appendChild(ti);
     var sub=document.createElement('div'); sub.className='tv-yt-sub';
     sub.textContent = ytAgo(e.PremiereDate) || (e.IndexNumber!=null? ('Episode '+e.IndexNumber) : '');
@@ -325,7 +344,7 @@
     var now=Date.now();
     if(ytInFlight[id] && now - ytInFlight[id] < 1500) return;
     ytInFlight[id]=now;
-    ApiClient.getJSON(ApiClient.getUrl('Shows/'+id+'/Episodes',{Fields:'ImageTags,Overview,PremiereDate,RunTimeTicks',_:'cb'+now})).then(function(res){
+    ApiClient.getJSON(ApiClient.getUrl('Shows/'+id+'/Episodes',{Fields:'ImageTags,Overview,PremiereDate,RunTimeTicks,ProviderIds,Path',_:'cb'+now})).then(function(res){
       ytInFlight[id]=0;
       var items=(res && res.Items) || [];
       if(items.length){ renderYtSeries(id, items); hideYtSections(); }
