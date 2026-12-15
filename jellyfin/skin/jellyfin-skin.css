@@ -1140,3 +1140,29 @@ body.tv-yt-series .tv-yt-sub {
 .yt-dl-toast-text { margin-bottom:8px; word-break:break-word; }
 .yt-dl-toast-bar { height:4px; border-radius:2px; background:rgba(255,255,255,.22); overflow:hidden; }
 .yt-dl-toast-fill { height:100%; background:#fff; width:0; }
+
+
+/* ---------- Browser-stored ("On this device") downloads ---------- */
+.yt-dev-fab { position:fixed; left:20px; bottom:20px; z-index:9998; padding:10px 16px; border-radius:10px; border:0; cursor:pointer; background:rgba(20,20,20,.92); color:#fff; font:inherit; font-size:13px; font-weight:600; }
+.yt-dev-fab:hover { background:rgba(40,40,40,.96); }
+.yt-dev-modal { position:fixed; inset:0; z-index:100000; background:rgba(0,0,0,.72); display:flex; align-items:center; justify-content:center; padding:24px; }
+.yt-dev-box { width:min(720px,100%); max-height:80vh; display:flex; flex-direction:column; background:#141414; color:#fff; border:1px solid rgba(255,255,255,.12); border-radius:16px; overflow:hidden; }
+.yt-dev-head { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid rgba(255,255,255,.1); }
+.yt-dev-title { font-size:15px; font-weight:600; }
+.yt-dev-close, .yt-player-close { appearance:none; border:0; background:rgba(255,255,255,.12); color:#fff; border-radius:8px; padding:6px 12px; font:inherit; font-size:13px; cursor:pointer; }
+.yt-dev-body { overflow-y:auto; padding:8px 10px 12px; }
+.yt-dev-empty { padding:22px 12px; color:rgba(255,255,255,.6); font-size:13px; }
+.yt-dev-row { display:flex; align-items:center; gap:12px; padding:8px; border-radius:10px; }
+.yt-dev-row:hover { background:rgba(255,255,255,.05); }
+.yt-dev-thumb { width:112px; height:63px; flex:0 0 auto; border-radius:8px; background:rgba(255,255,255,.08) center/cover no-repeat; }
+.yt-dev-info { flex:1 1 auto; min-width:0; }
+.yt-dev-name { font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.yt-dev-sub { margin-top:4px; font-size:12px; color:rgba(255,255,255,.55); }
+.yt-dev-btns { display:flex; gap:8px; flex:0 0 auto; }
+.yt-dev-btn { appearance:none; border:0; cursor:pointer; background:rgba(255,255,255,.12); color:#fff; border-radius:8px; padding:7px 12px; font:inherit; font-size:12.5px; font-weight:600; }
+.yt-dev-btn:hover { background:rgba(255,255,255,.22); }
+.yt-dev-del:hover { background:rgba(220,60,60,.85); }
+.yt-player-modal { position:fixed; inset:0; z-index:100001; background:rgba(0,0,0,.94); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px; }
+.yt-player-top { position:absolute; top:0; left:0; right:0; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 18px; }
+.yt-player-title { font-size:14px; font-weight:600; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.yt-player-video { max-width:94vw; max-height:84vh; width:auto; height:auto; background:#000; border-radius:10px; }
