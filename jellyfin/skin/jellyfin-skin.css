@@ -1129,12 +1129,14 @@ body.tv-yt-series .tv-yt-sub {
 }
 
 
-/* ---------- YouTube wall: Download button ---------- */
-body.tv-yt-series .tv-yt-dl {
-  position:absolute; top:8px; right:8px; z-index:2;
-  width:34px; height:34px; border-radius:50%; border:0; padding:0; cursor:pointer;
-  background:rgba(0,0,0,.78); color:#fff; display:flex; align-items:center; justify-content:center;
-  appearance:none; line-height:1;
+
+/* ---------- YouTube download progress toast ---------- */
+.yt-dl-toast {
+  position:fixed; right:20px; bottom:20px; z-index:99999; display:none;
+  min-width:260px; max-width:380px; padding:12px 14px; border-radius:12px;
+  background:rgba(20,20,20,.94); color:#fff; font-size:13px; line-height:1.4;
+  box-shadow:0 2px 10px rgba(0,0,0,.4);
 }
-body.tv-yt-series .tv-yt-dl:hover { background:rgba(0,0,0,.92); }
-body.tv-yt-series .tv-yt-dl svg { width:18px; height:18px; display:block; pointer-events:none; }
+.yt-dl-toast-text { margin-bottom:8px; word-break:break-word; }
+.yt-dl-toast-bar { height:4px; border-radius:2px; background:rgba(255,255,255,.22); overflow:hidden; }
+.yt-dl-toast-fill { height:100%; background:#fff; width:0; }
