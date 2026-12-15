@@ -1166,3 +1166,6 @@ body.tv-yt-series .tv-yt-sub {
 .yt-player-top { position:absolute; top:0; left:0; right:0; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 18px; }
 .yt-player-title { font-size:14px; font-weight:600; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .yt-player-video { max-width:94vw; max-height:84vh; width:auto; height:auto; background:#000; border-radius:10px; }
+
+.yt-dev-head { gap:10px; }
+a.yt-dev-close { text-decoration:none; display:inline-block; }

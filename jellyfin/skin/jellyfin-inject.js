@@ -629,6 +629,7 @@
       var box=document.createElement('div'); box.className='yt-dev-box';
       var head=document.createElement('div'); head.className='yt-dev-head';
       var h=document.createElement('div'); h.className='yt-dev-title'; h.textContent='Downloaded on this device'; head.appendChild(h);
+      var off=document.createElement('a'); off.className='yt-dev-close'; off.href='/YouTubeSync/offline'; off.textContent='Offline page'; off.target='_blank'; off.rel='noopener'; head.appendChild(off);
       var close=document.createElement('button'); close.type='button'; close.className='yt-dev-close'; close.textContent='Close'; close.onclick=function(){ closeModal('yt-dev-list'); }; head.appendChild(close);
       var body=document.createElement('div'); body.className='yt-dev-body';
       box.appendChild(head); box.appendChild(body); wrap.appendChild(box);
@@ -664,6 +665,11 @@
       });
     }
     refreshDeviceButton();
+    try {
+      if('serviceWorker' in navigator){
+        navigator.serviceWorker.register('/YouTubeSync/sw.js',{scope:'/YouTubeSync/offline'}).then(function(reg){ if(reg && reg.update) reg.update(); })['catch'](function(){});
+      }
+    } catch (e) {}
     var origClick=HTMLAnchorElement.prototype.click;
     HTMLAnchorElement.prototype.click=function(){
       try {
@@ -673,7 +679,14 @@
           var anchor=this, itemId=m[1];
           ApiClient.getItem(ApiClient.getCurrentUserId(), itemId).then(function(it){
             var vid=vidFromItem(it);
-            if(!vid || !/^[A-Za-z0-9_-]{11}$/.test(vid)){ origClick.call(anchor); return; }
+            if(!vid || !/^[A-Za-z0-9_-]{11}$/.test(vid)){
+              var p=(it&&it.Path)||'';
+              if(it && /\/uploads\/youtube(_saved)?\//.test(p) && /^(Series|Season|Folder|BoxSet)$/.test(it.Type||'')){
+                showToast('Download works per video - open the video and choose Download.'); hideToastSoon(4000);
+                return;
+              }
+              origClick.call(anchor); return;
+            }
             saveToBrowser(vid, itemId, (it&&it.Name)||'');
           })['catch'](function(){ origClick.call(anchor); });
           return;
