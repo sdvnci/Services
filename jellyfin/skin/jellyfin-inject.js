@@ -1,0 +1,458 @@
+<script>
+(function(){
+  /* The pill is OUR state, not Jellyfin's. MUI's active class churns while a
+     route renders (drops, re-applies), which made the highlight bounce on slow
+     clients. We paint one item ourselves and only re-sync after the real active
+     item has disagreed for 600ms straight. */
+  var homeExact=/^#(\/(home)?)?\/?$/i;
+  var moreRoute=/^#\/(movies|tv|mixed|music|playlist|livetv|recordings|guide|suggestions|books|folders|homevideos|boxsets|playlists)/i;
+  var detailRoute=/^#\/details/i;
+  var selected=null, mismatchSince=0;
+
+  function items(){
+    var bar=document.querySelector('.MuiAppBar-root');
+    if(!bar) return [];
+    return [].slice.call(bar.querySelectorAll('.MuiStack-root > a, .MuiStack-root > button'));
+  }
+  function activeItem(){
+    return items().filter(function(x){ return x.classList.contains('MuiButton-textPrimary'); })[0] || null;
+  }
+  function select(el){
+    var it=items();
+    it.forEach(function(x){ x.classList.toggle('tv-tap', x===el); });
+    selected=el; mismatchSince=0;
+    if(el!==it[0]) document.body.classList.remove('tv-route-home');
+    if(el!==it[it.length-1]) document.body.classList.remove('tv-route-more');
+  }
+  function target(){
+    var a=activeItem(); if(a) return a;
+    var h=location.hash||'';
+    if(homeExact.test(h)) return items()[0]||null;
+    if(moreRoute.test(h)){ var b=items().filter(function(x){ return x.tagName==='BUTTON'; }); return b[b.length-1]||null; }
+    return null;
+  }
+  function flag(){
+    var h=location.hash||'#/';
+    document.body.classList.toggle('tv-login', /^#\/login/i.test(h));
+    /* detail routes need a real class: the SPA leaves .itemDetailPage on the
+       page element, so a :has() check leaks transparency onto library pages */
+    document.body.classList.toggle('tv-page-detail', detailRoute.test(h));
+    var a=activeItem();
+    document.body.classList.toggle('tv-route-home',
+      !a && homeExact.test(h) && (!selected || selected===items()[0]));
+    document.body.classList.toggle('tv-route-more',
+      !a && moreRoute.test(h) && (!selected || selected===items()[items().length-1]));
+  }
+
+  /* ---------------- home hero ----------------
+     A featured banner above the shelves: continue-watching (else newest) title,
+     fanart + logo + meta + Play/More. Built here because CSS can't query. */
+  var heroBusy=false, heroBuild=null;
+
+  function buildHero(pick){
+    var el=document.createElement('div'); el.className='tv-hero';
+    var art=document.createElement('div'); art.className='tv-hero-art';
+    if((pick.BackdropImageTags||[]).length){
+      art.style.backgroundImage='url("/Items/'+pick.Id+'/Images/Backdrop/0?maxWidth=1920&quality=88")';
+    }
+    var scrim=document.createElement('div'); scrim.className='tv-hero-scrim';
+    var body=document.createElement('div'); body.className='tv-hero-body';
+    if(pick.ImageTags && pick.ImageTags.Logo){
+      var lg=document.createElement('img'); lg.className='tv-hero-logo';
+      lg.src='/Items/'+pick.Id+'/Images/Logo?maxHeight=190&quality=92'; lg.alt=pick.Name;
+      body.appendChild(lg);
+    } else {
+      var h1=document.createElement('h1'); h1.className='tv-hero-title'; h1.textContent=pick.Name;
+      body.appendChild(h1);
+    }
+    var mins=pick.RunTimeTicks?Math.round(pick.RunTimeTicks/600000000):0;
+    var meta=document.createElement('div'); meta.className='tv-hero-meta';
+    var bits=[pick.ProductionYear,
+              pick.Type==='Series'?'Series':(mins?Math.floor(mins/60)+'h '+(mins%60)+'m':''),
+              pick.CommunityRating?('\u2605 '+pick.CommunityRating.toFixed(1)):''];
+    bits.filter(Boolean).forEach(function(t){
+      var sp=document.createElement('span'); sp.textContent=t; meta.appendChild(sp);
+    });
+    var actions=document.createElement('div'); actions.className='tv-hero-actions';
+    var play=document.createElement('button'); play.className='tv-hero-btn play';
+    play.textContent='\u25B6 Play';
+    play.onclick=function(){ location.hash = pick.Type==='Series' ? '#/details?id='+pick.Id : '#/video?id='+pick.Id; };
+    var more=document.createElement('button'); more.className='tv-hero-btn more';
+    more.textContent='More Info';
+    more.onclick=function(){ location.hash='#/details?id='+pick.Id; };
+    actions.appendChild(play); actions.appendChild(more);
+    body.appendChild(meta); body.appendChild(actions);
+    el.appendChild(art); el.appendChild(scrim); el.appendChild(body);
+    return el;
+  }
+
+  function ensureHero(){
+    var h=location.hash||'';
+    if(!homeExact.test(h)){
+      var old=document.querySelector('.tv-hero');
+      if(old) old.remove();
+      document.body.classList.remove('tv-has-hero');
+      return;
+    }
+    var sec=document.querySelector('.homeSectionsContainer');
+    if(!sec) return;
+    if(sec.querySelector('.tv-hero')){ document.body.classList.add('tv-has-hero'); return; }
+    if(heroBusy || !window.ApiClient || !ApiClient.getCurrentUserId) return;
+    heroBusy=true;
+    ApiClient.getItems(ApiClient.getCurrentUserId(), {
+      Limit:14, Recursive:true, IncludeItemTypes:'Movie,Series',
+      SortBy:'DatePlayed,DateCreated', SortOrder:'Descending',
+      Fields:'BackdropImageTags,ImageTags,ProductionYear,RunTimeTicks,UserData,CommunityRating',
+      ImageTypeLimit:1, EnableImageTypes:'Backdrop,Logo,Primary'
+    }).then(function(res){
+      var list=(res && res.Items) || [];
+      var resume=list.filter(function(i){ return i.UserData && i.UserData.PlaybackPositionTicks>0 && !i.UserData.Played; });
+      /* rotate the banner: continue-watching first, and every visit advances one
+         slot so it isn't the same title forever */
+      /* rotating pool: keep watching first, then fill with recent additions —
+         a single in-progress item must not freeze the banner */
+      var seen={}, pool=[];
+      resume.concat(list).forEach(function(i){
+        if(!i || !i.Id || seen[i.Id] || pool.length>=8) return;
+        seen[i.Id]=1; pool.push(i);
+      });
+      if(!pool.length) return;
+      var idx=0;
+      try{ idx=parseInt(localStorage.getItem('tv-hero-idx')||'0',10) || 0; }catch(e){}
+      var pick=pool[idx % pool.length];
+      try{ localStorage.setItem('tv-hero-idx', String((idx+1) % 1000)); }catch(e){}
+      if(!pick || !pick.Id) return;
+      var sec2=document.querySelector('.homeSectionsContainer');
+      if(!sec2 || !homeExact.test(location.hash||'') || sec2.querySelector('.tv-hero')) return;
+      sec2.prepend(buildHero(pick));
+      document.body.classList.add('tv-has-hero');
+    })['catch'](function(){}).then(function(){ heroBusy=false; });
+  }
+
+  /* ---------------- back button ----------------
+     Two places lose the way out: the video overlay (no exit control at all) and
+     a season's own details page (nothing links back to the series). One button,
+     two modes. */
+  var seasonCache={};
+
+  function detailId(){
+    var m=(location.hash||'').match(/^#\/details\?.*?[?&]id=([a-f0-9]+)/i) || (location.hash||'').match(/^#\/details\?id=([a-f0-9]+)/i);
+    return m ? m[1] : null;
+  }
+  function playerBack(){
+    if(history.length>1) history.back(); else location.hash='#/home';
+    [700, 1600].forEach(function(ms){
+      setTimeout(function(){
+        var c=document.querySelector('.videoPlayerContainer');
+        if(!c) return;
+        var vid=c.querySelector('video');
+        if(vid){ try{ vid.pause(); vid.removeAttribute('src'); vid.load(); }catch(e){} }
+        c.remove();
+        document.body.classList.remove('hide-scroll');
+      }, ms);
+    });
+  }
+  function seasonBack(parentId){
+    return function(){ location.hash='#/details?id='+parentId; };
+  }
+  /* the OSD is mouse-driven: moving the pointer shows the controls, idling hides
+     them. The back button follows the same rule with its own 3s timer. */
+  var backTimer=null;
+  function pokeBack(){
+    document.body.classList.add('tv-back-on');
+    clearTimeout(backTimer);
+    backTimer=setTimeout(function(){ document.body.classList.remove('tv-back-on'); }, 3000);
+  }
+  ['mousemove','pointerdown','keydown','touchstart'].forEach(function(ev){
+    window.addEventListener(ev, pokeBack, { passive:true, capture:true });
+  });
+
+  function ensureBack(){
+    var v=document.querySelector('.videoPlayerContainer');
+    var playing=!!v && v.getBoundingClientRect().width>0;
+    var id=detailId();
+    if(id && seasonCache[id]===undefined && window.ApiClient && ApiClient.getItem){
+      seasonCache[id]='pending';
+      ApiClient.getItem(ApiClient.getCurrentUserId(), id).then(function(it){
+        seasonCache[id]=(it && it.Type==='Season') ? (it.SeriesId || null)
+          : (it && it.Type==='Episode') ? (it.SeasonId || it.SeriesId || null)
+          : null;
+      })['catch'](function(){ seasonCache[id]=null; });
+    }
+    var mode=null, parentId=null;
+    if(playing) mode='player';
+    else if(id && typeof seasonCache[id]==='string' && seasonCache[id]!=='pending' && seasonCache[id]){ mode='season'; parentId=seasonCache[id]; }
+
+    var b=document.getElementById('tv-back');
+    if(!mode){ if(b) b.remove(); document.body.classList.remove('tv-back-on'); return; }
+    if(!b){
+      b=document.createElement('button'); b.id='tv-back'; b.type='button';
+      b.setAttribute('aria-label','Back');
+      b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
+      document.body.appendChild(b);
+    }
+    if(b.dataset.mode!==mode || !b.dataset.inited){
+      b.dataset.mode=mode; b.dataset.inited='1';
+      if(mode==='player') pokeBack();
+      b.onclick = mode==='player' ? playerBack : seasonBack(parentId);
+    } else if(mode==='season' && b.dataset.parent!==parentId){
+      b.dataset.parent=parentId;
+      b.onclick=seasonBack(parentId);
+    }
+  }
+
+  /* ---------- YouTube series: no seasons — a flat, YouTube-style video wall ---------- */
+  var ytKind={}, ytInFlight={}, ytEps={}, ytSortMode='latest';
+  function ytCheck(id){
+    if(ytKind[id]!==undefined) return ytKind[id];
+    if(!(window.ApiClient && ApiClient.getItem && ApiClient.getCurrentUserId)) return 'pending';
+    ytKind[id]='pending';
+    ApiClient.getItem(ApiClient.getCurrentUserId(), id).then(function(it){
+      ytKind[id] = !!(it && it.Type==='Series' && (it.Path||'').indexOf('/uploads/youtube/')>=0);
+    })['catch'](function(){ ytKind[id]=false; });
+    return 'pending';
+  }
+  function ytVisible(el){ return !!(el && el.getClientRects && el.getClientRects().length); }
+  function ytDur(ticks){
+    if(!ticks) return '';
+    var s=Math.round(ticks/10000000), h=Math.floor(s/3600), m=Math.floor((s%3600)/60), sec=s%60;
+    return h>0 ? (h+':'+('0'+m).slice(-2)+':'+('0'+sec).slice(-2)) : (m+':'+('0'+sec).slice(-2));
+  }
+  function ytAgo(str){
+    if(!str) return '';
+    var t=Date.parse(str); if(isNaN(t)) return '';
+    var s=Math.max(0,(Date.now()-t)/1000);
+    if(s<60) return 'just now';
+    if(s<3600) return Math.floor(s/60)+' min ago';
+    if(s<86400) { var h=Math.floor(s/3600); return h+' hour'+(h>1?'s':'')+' ago'; }
+    if(s<2592000) { var d=Math.floor(s/86400); return d+' day'+(d>1?'s':'')+' ago'; }
+    if(s<31536000) { var mo=Math.floor(s/2592000); return mo+' month'+(mo>1?'s':'')+' ago'; }
+    var y=Math.floor(s/31536000); return y+' year'+(y>1?'s':'')+' ago';
+  }
+  function ytCard(e){
+    var a=document.createElement('a'); a.className='tv-yt-card'; a.href='#/details?id='+e.Id;
+    var th=document.createElement('div'); th.className='tv-yt-thumb';
+    var im=document.createElement('div'); im.className='tv-yt-thumbimg';
+    if(e.ImageTags && e.ImageTags.Primary){
+      im.style.backgroundImage='url("'+ApiClient.getUrl('Items/'+e.Id+'/Images/Primary',{fillWidth:640,quality:90,tag:e.ImageTags.Primary})+'")';
+    }
+    th.appendChild(im);
+    var dur=ytDur(e.RunTimeTicks);
+    if(dur){ var d=document.createElement('span'); d.className='tv-yt-dur'; d.textContent=dur; th.appendChild(d); }
+    a.appendChild(th);
+    var ti=document.createElement('div'); ti.className='tv-yt-title'; ti.textContent=e.Name||''; a.appendChild(ti);
+    var sub=document.createElement('div'); sub.className='tv-yt-sub';
+    sub.textContent = ytAgo(e.PremiereDate) || (e.IndexNumber!=null? ('Episode '+e.IndexNumber) : '');
+    a.appendChild(sub);
+    a.dataset.idx = (e.IndexNumber==null ? -1 : e.IndexNumber);
+    return a;
+  }
+  function ytSortGrid(grid){
+    var cards=[].slice.call(grid.children);
+    cards.sort(function(a,b){
+      var x=+a.dataset.idx, y=+b.dataset.idx;
+      return ytSortMode==='oldest' ? x-y : y-x;
+    });
+    cards.forEach(function(c){ grid.appendChild(c); });
+  }
+  function ytChips(grid){
+    var bar=document.createElement('div'); bar.className='tv-yt-chips';
+    [['latest','Latest'],['oldest','Oldest']].forEach(function(m){
+      var b=document.createElement('button'); b.type='button'; b.className='tv-yt-chip'; b.textContent=m[1];
+      b.setAttribute('aria-pressed', ytSortMode===m[0] ? 'true':'false');
+      b.onclick=function(){
+        ytSortMode=m[0];
+        [].slice.call(bar.children).forEach(function(x){ x.setAttribute('aria-pressed', x===b?'true':'false'); });
+        ytSortGrid(grid);
+      };
+      bar.appendChild(b);
+    });
+    return bar;
+  }
+  function renderYtSeries(id, eps){
+    [].slice.call(document.querySelectorAll('#tv-yt-episodes')).forEach(function(n){
+      if(n.dataset.series===id || !ytVisible(n)) n.remove();
+    });
+    ytEps[id]=eps||[];
+    if(!eps || !eps.length) return;
+    var wrap=document.createElement('div'); wrap.id='tv-yt-episodes'; wrap.className='detailSection tv-yt-eps'; wrap.dataset.series=id;
+    var sec=document.createElement('div'); sec.className='verticalSection detailVerticalSection';
+    var grid=document.createElement('div'); grid.className='tv-yt-grid';
+    eps.forEach(function(e){ grid.appendChild(ytCard(e)); });
+    sec.appendChild(ytChips(grid));
+    sec.appendChild(grid);
+    wrap.appendChild(sec);
+    var seasonsTitle=null, secs=document.querySelectorAll('.sectionTitle');
+    for(var i=0;i<secs.length;i++){
+      if(secs[i].textContent.trim()!=='Seasons') continue;
+      var pre=secs[i].closest('.detailVerticalSection')||secs[i].closest('.detailSection');
+      var inLivePage = ytVisible(secs[i]) || (pre && pre.parentElement && ytVisible(pre.parentElement));
+      if(inLivePage){ seasonsTitle=secs[i]; break; }
+    }
+    var seasonsSec = seasonsTitle ? (seasonsTitle.closest('.detailVerticalSection')||seasonsTitle.closest('.detailSection')) : null;
+    var holder = seasonsSec ? seasonsSec.parentElement : null;
+    if(!holder){
+      var dss=document.querySelectorAll('.detailSection');
+      for(var k=0;k<dss.length;k++){ if(ytVisible(dss[k])){ holder=dss[k]; break; } }
+    }
+    if(holder) holder.insertBefore(wrap, seasonsSec || null);
+    else { wrap.style.display='none'; document.body.appendChild(wrap); }
+    ytSortGrid(grid);
+  }
+  function hideYtSections(){
+    var titles=document.querySelectorAll('.sectionTitle');
+    for(var i=0;i<titles.length;i++){
+      if(!ytVisible(titles[i])) continue;
+      var txt=titles[i].textContent.trim();
+      if(txt==='Seasons' || txt==='Next Up'){
+        var s=titles[i].closest('.detailVerticalSection')||titles[i].closest('.detailSection');
+        if(s && s.style.display!=='none') s.style.display='none';
+      }
+    }
+  }
+  function ensureYoutube(){
+    var id=detailId();
+    var k=id ? ytCheck(id) : false;
+    if(k!==true){
+      if(document.body.classList.contains('tv-yt-series')) document.body.classList.remove('tv-yt-series');
+      return;
+    }
+    document.body.classList.add('tv-yt-series');
+    var walls=document.querySelectorAll('#tv-yt-episodes'), existing=null;
+    for(var q=0;q<walls.length;q++){ if(ytVisible(walls[q])) existing=walls[q]; }
+    if(existing && existing.dataset.series===id){ hideYtSections(); return; }
+    if(ytEps[id] && ytEps[id].length){ renderYtSeries(id, ytEps[id]); hideYtSections(); return; }
+    var now=Date.now();
+    if(ytInFlight[id] && now - ytInFlight[id] < 1500) return;
+    ytInFlight[id]=now;
+    ApiClient.getJSON(ApiClient.getUrl('Shows/'+id+'/Episodes',{Fields:'ImageTags,Overview,PremiereDate,RunTimeTicks',_:'cb'+now})).then(function(res){
+      ytInFlight[id]=0;
+      var items=(res && res.Items) || [];
+      if(items.length){ renderYtSeries(id, items); hideYtSections(); }
+    })['catch'](function(){ ytInFlight[id]=0; });
+  }
+
+  /* ---------- YouTubeSync settings page: enrich the channel list ---------- */
+  var ytAdminMap=null, ytAdminLoading=false;
+  function ytAdminSeries(){
+    if(ytAdminMap) return ytAdminMap;
+    if(ytAdminLoading) return null;
+    if(!(window.ApiClient && ApiClient.getCurrentUserId && ApiClient.getCurrentUserId())) return null;
+    ytAdminLoading=true;
+    ApiClient.getJSON(ApiClient.getUrl('Users/'+ApiClient.getCurrentUserId()+'/Views')).then(function(v){
+      var yt=(v.Items||[]).filter(function(x){return x.Name==='YouTube';})[0];
+      if(!yt){ ytAdminMap={}; ytAdminLoading=false; return null; }
+      return ApiClient.getJSON(ApiClient.getUrl('Items',{ParentId:yt.Id, IncludeItemTypes:'Series', Recursive:true})).then(function(r){
+        var m={};
+        (r.Items||[]).forEach(function(it){ m[it.Name]={Id:it.Id, Tag:(it.ImageTags||{}).Primary}; });
+        ytAdminMap=m; ytAdminLoading=false;
+      });
+    })['catch'](function(){ ytAdminLoading=false; });
+    return null;
+  }
+  var YT_ADMIN_CSS = "#YouTubeSyncConfigPage #sourcesList{display:flex !important;flex-direction:column !important;flex-wrap:nowrap !important;gap:10px;width:100% !important;overflow:visible !important;padding:0;margin-top:8px}#YouTubeSyncConfigPage #sourcesList .listItem{display:flex !important;align-items:center !important;gap:16px;width:auto !important;max-width:100%;padding:14px 16px !important;border:1px solid rgba(255,255,255,.09) !important;border-radius:16px !important;background:rgba(255,255,255,.035) !important;overflow:visible !important}#YouTubeSyncConfigPage #sourcesList .listItem:hover{background:rgba(255,255,255,.06) !important}#YouTubeSyncConfigPage #sourcesList .listItem>div{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:5px}#YouTubeSyncConfigPage .yt-src-thumb{width:64px;height:64px;flex:0 0 64px;border-radius:50%;object-fit:cover;background:rgba(255,255,255,.08);box-shadow:0 0 0 1px rgba(255,255,255,.08) inset}#YouTubeSyncConfigPage #sourcesList .yt-src-name{font-size:18px;font-weight:700;letter-spacing:.01em;color:#fff}#YouTubeSyncConfigPage .yt-src-meta{display:flex;flex-wrap:wrap;gap:6px;margin:0}#YouTubeSyncConfigPage .yt-src-chip{font-size:12px;line-height:1.5;padding:1px 9px;border-radius:999px;background:rgba(255,255,255,.09);color:rgba(255,255,255,.82);white-space:nowrap}#YouTubeSyncConfigPage .yt-src-chip.yt-src-url{background:transparent;border:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.58);max-width:300px;overflow:hidden;text-overflow:ellipsis}#YouTubeSyncConfigPage .yt-src-desc{font-size:13px !important;line-height:1.45 !important;color:rgba(255,255,255,.5) !important;display:-webkit-box !important;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal !important;overflow:hidden !important;text-overflow:clip !important;margin:0 !important}#YouTubeSyncConfigPage #sourcesList .listItem button{flex:0 0 auto;border-radius:999px !important;box-shadow:none !important;font-size:13px !important;font-weight:600;min-width:0;padding:9px 16px !important}#YouTubeSyncConfigPage #sourcesList button[data-editidx]{background:rgba(255,255,255,.1) !important;color:#fff !important}#YouTubeSyncConfigPage #sourcesList button[data-editidx]:hover{background:rgba(255,255,255,.18) !important}#YouTubeSyncConfigPage #sourcesList button[data-delidx]{background:transparent !important;color:#ff8078 !important}#YouTubeSyncConfigPage #sourcesList button[data-delidx]:hover{background:rgba(255,90,80,.14) !important}#YouTubeSyncConfigPage #addSourceBtn{border-radius:999px !important;background:#fff !important;color:#0b0b0b !important;font-weight:700;box-shadow:none !important}#YouTubeSyncConfigPage #addSourceBtn:hover{background:#e9e9e9 !important}@media(max-width:760px){#YouTubeSyncConfigPage #sourcesList .listItem{flex-wrap:wrap}#YouTubeSyncConfigPage .yt-src-thumb{width:48px;height:48px;flex-basis:48px}}";
+  function ytAdminDecorate(){
+    if(!document.getElementById('YouTubeSyncConfigPage')) return;
+    if(!document.getElementById('yt-admin-style')){
+      var st=document.createElement('style'); st.id='yt-admin-style'; st.textContent=YT_ADMIN_CSS;
+      document.head.appendChild(st);
+    }
+    var list=document.getElementById('sourcesList');
+    if(!list) return;
+    var map=ytAdminSeries();
+    if(map===null) return;
+    var rows=list.children;
+    for(var i=0;i<rows.length;i++){
+      var li=rows[i];
+      if(li.dataset && li.dataset.ytAdmin==='1') continue;
+      var inner=li.firstElementChild;
+      if(!inner || !inner.children || inner.children.length<2) continue;
+      li.dataset.ytAdmin='1';
+      var nameEl=inner.children[0], metaEl=inner.children[1], descEl=inner.children[2];
+      var name=(nameEl.textContent||'').trim();
+      nameEl.className='yt-src-name';
+      var parts=(metaEl.textContent||'').split('•').map(function(x){return x.trim();}).filter(Boolean);
+      metaEl.textContent='';
+      metaEl.className='yt-src-meta fieldDescription';
+      parts.forEach(function(t){
+        var sp=document.createElement('span');
+        sp.className='yt-src-chip'+(/^https?:\/\//i.test(t)?' yt-src-url':'');
+        sp.textContent=t; metaEl.appendChild(sp);
+      });
+      if(descEl) descEl.className='yt-src-desc fieldDescription';
+      var s=map[name];
+      var img=document.createElement('img'); img.className='yt-src-thumb'; img.alt='';
+      if(s && s.Tag) img.src=ApiClient.getUrl('Items/'+s.Id+'/Images/Primary',{fillWidth:120,quality:90,tag:s.Tag});
+      li.insertBefore(img, inner);
+    }
+    var sig=[];
+    for(var s2=0;s2<rows.length;s2++){
+      var r2=rows[s2]; var nm=r2.querySelector('.yt-src-name');
+      var mu=r2.querySelector('.yt-src-url');
+      var dc=r2.querySelector('.yt-src-desc');
+      var chips=[]; var cc=r2.querySelectorAll('.yt-src-chip');
+      for(var z=0;z<cc.length;z++) chips.push(cc[z].textContent);
+      sig.push((nm?nm.textContent:r2.textContent.slice(0,40))+'|'+(mu?mu.textContent:'')+'|'+(dc?dc.textContent:'')+'|'+chips.join('~'));
+    }
+    var sigStr=sig.join('||');
+    if(window.__ytAdminSig===undefined){ window.__ytAdminSig=sigStr; }
+    else if(sigStr!==window.__ytAdminSig){
+      window.__ytAdminSig=sigStr;
+      clearTimeout(window.__ytAdminSaveT);
+      window.__ytAdminSaveT=setTimeout(function(){
+        var sb=document.getElementById('saveBtn');
+        if(sb && document.getElementById('YouTubeSyncConfigPage')){
+          sb.click();
+          setTimeout(function(){
+            try{
+              fetch(ApiClient.getUrl('ScheduledTasks/Running/13d05c5156726caf988af2d3e574b15c'),
+                {method:'POST', headers:{'Authorization':'MediaBrowser Token="'+ApiClient.accessToken()+'"'}});
+            }catch(e){}
+          }, 1500);
+        }
+      }, 350);
+    }
+  }
+
+  function tick(){
+    var t=target();
+    if(!selected){
+      if(t) select(t);
+    } else if(t && t!==selected){
+      if(!mismatchSince) mismatchSince=performance.now();
+      else if(performance.now()-mismatchSince>600) select(t);
+    } else {
+      mismatchSince=0;
+    }
+    flag();
+    document.body.classList.toggle('tv-tap-pending', !!(selected && t && t!==selected));
+    ensureHero();
+    ensureBack();
+    try { ensureYoutube(); } catch (err) { window.__ytErr = String((err && err.stack) || err); }
+    try { ytAdminDecorate(); } catch (err) {}
+  }
+
+  document.addEventListener('pointerdown', function(e){
+    var t=e.target; if(!t || !t.closest) return;
+    var mi=t.closest('[role=menuitem]');
+    if(mi){
+      var menu=mi.closest('[role=menu]');
+      var btns=items().filter(function(x){ return x.tagName==='BUTTON'; });
+      var moreBtn=btns[btns.length-1];
+      if(menu && moreBtn){
+        var same = moreBtn.getAttribute('aria-controls')===menu.id;
+        if(!same){ var mr=menu.getBoundingClientRect(), br=moreBtn.getBoundingClientRect();
+                   same = Math.abs(mr.left-br.left) < 48; }
+        if(same) select(moreBtn);
+      }
+      return;
+    }
+    var el=t.closest('.MuiStack-root > a');
+    if(el) select(el);
+  }, true);
+
+  window.__yt = { kind: ytKind, inflight: ytInFlight, eps: ytEps, built: ytEps, sort: function(){ return ytSortMode; } };
+  setInterval(tick, 120);
+  tick();
+})();
+</script></body>
