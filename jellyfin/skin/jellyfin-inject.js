@@ -547,8 +547,8 @@
       try{ localStorage.setItem('yt-dl-pending-'+vid, JSON.stringify({vid:vid,itemId:itemId||'',title:title||'',ts:Date.now()})); }catch(e){}
       showToast('Preparing download…', null);
       return waitPrepared(vid).then(function(job){
-        return getSignedFileUrl(vid).then(function(url){ return fetch(url); }).then(function(resp){
-          if(!resp.ok) throw new Error('HTTP '+resp.status);
+        return fetch(ApiClient.getUrl('YouTubeSync/download-file/'+vid),{headers:authHeaders()}).then(function(resp){
+          if(!resp.ok) return resp.text().then(function(t){ throw new Error('HTTP '+resp.status+(t?' '+t.slice(0,160):'')); });
           var total=parseInt(resp.headers.get('content-length')||'0',10);
           return opfsDir().then(function(dir){
             return dir.getFileHandle(vid+'.mp4',{create:true}).then(function(fh){ return fh.createWritable(); }).then(function(writable){
