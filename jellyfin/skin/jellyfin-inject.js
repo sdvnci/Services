@@ -457,6 +457,8 @@
     if(window.__ytDlHooked) return; window.__ytDlHooked=true;
     var DIR_NAME='yt-offline';
     var ytSaveProgress={};
+    var ytDlSaving={};
+    var ytDlResumed={};
     function vidFromItem(it){
       if(!it) return '';
       if(it.ProviderIds && it.ProviderIds.youtube) return it.ProviderIds.youtube;
@@ -540,6 +542,9 @@
     }
     function saveToBrowser(vid, itemId, title){
       if(!opfsSupported()) return saveToFile(vid).then(function(){ return true; });
+      if(ytDlSaving[vid]) return Promise.resolve(false);
+      ytDlSaving[vid]=true;
+      try{ localStorage.setItem('yt-dl-pending-'+vid, JSON.stringify({vid:vid,itemId:itemId||'',title:title||'',ts:Date.now()})); }catch(e){}
       showToast('Preparing download…', null);
       return waitPrepared(vid).then(function(job){
         return getSignedFileUrl(vid).then(function(url){ return fetch(url); }).then(function(resp){
@@ -585,13 +590,14 @@
         });
       }).then(function(meta){
         try { navigator.storage.persist && navigator.storage.persist(); } catch(e){}
-        delete ytSaveProgress[vid];
+        delete ytSaveProgress[vid]; delete ytDlSaving[vid];
+        try{ localStorage.removeItem('yt-dl-pending-'+vid); }catch(e){}
         if(typeof refreshDlSaved==='function') refreshDlSaved();
         if(typeof updateDlCards==='function') updateDlCards();
         showToast('Saved on this device: '+meta.title, 100); hideToastSoon(3200);
         refreshDeviceButton();
         return true;
-      })['catch'](function(err){ delete ytSaveProgress[vid]; fail(err); return false; });
+      })['catch'](function(err){ delete ytSaveProgress[vid]; delete ytDlSaving[vid]; try{ localStorage.removeItem('yt-dl-pending-'+vid); }catch(e){} fail(err); return false; });
     }
     /* Save a real file into the browser's Downloads folder (the earlier behaviour). */
     function saveToFile(vid){
@@ -675,10 +681,24 @@
     var ytDlItems={}, ytDlInfo={}, ytDlStatus={}, ytDlSaved={}, ytDlSavedTs=0;
     function ytDlRoute(){ return (location.hash||'').toLowerCase().indexOf(YT_DL_LIB)>=0; }
     function ytDlHashItemId(){ var m=/[?&]id=([0-9a-fA-F]{32})/.exec(location.hash||''); return m?m[1]:''; }
+    function ytDlResumePending(){
+      if(!opfsSupported()) return;
+      try{
+        for(var i=localStorage.length-1;i>=0;i--){
+          var k=localStorage.key(i);
+          if(!k || k.indexOf('yt-dl-pending-')!==0) continue;
+          var rec=null; try{ rec=JSON.parse(localStorage.getItem(k)||'null'); }catch(e){}
+          if(!rec || !rec.vid || Date.now()-(rec.ts||0)>12*3600*1000){ localStorage.removeItem(k); continue; }
+          if(ytDlSaved[rec.vid] || ytDlSaving[rec.vid]){ localStorage.removeItem(k); continue; }
+          if(!ytDlResumed[rec.vid]){ ytDlResumed[rec.vid]=true; saveToBrowser(rec.vid, rec.itemId, rec.title); }
+        }
+      }catch(e){}
+    }
     function refreshDlSaved(){
       listSaved().then(function(items){
         var m={}; items.forEach(function(it){ if(it&&it.videoId) m[it.videoId]=it; });
         ytDlSaved=m; ytDlSavedTs=Date.now();
+        try{ ytDlResumePending(); }catch(e){}
       })['catch'](function(){});
     }
     function ytDlItemInfo(itemId){
@@ -742,8 +762,9 @@
       var sp=ytSaveProgress[vid];
       var s=(sp!=null)?{state:'saving',pct:sp}:ytDlStatusFor(vid);
       var pct=(s.pct==null)?null:s.pct;
-      overlay.querySelector('.yt-dl-card-pct').textContent=(pct==null?'…':(pct+'%'));
-      overlay.querySelector('.yt-dl-card-fill').style.width=(pct==null?12:Math.max(0,Math.min(100,pct)))+'%';
+      var ready=(s.state==='ready');
+      overlay.querySelector('.yt-dl-card-pct').textContent=ready?'Ready':(pct==null?'…':(pct+'%'));
+      overlay.querySelector('.yt-dl-card-fill').style.width=(ready?100:(pct==null?12:Math.max(0,Math.min(100,pct))))+'%';
       overlay.title=(s.state==='preparing'||s.state==='saving')?'Downloading — not playable until saved on this device':(s.state==='failed'?'Download failed':(s.state==='ready'?'Ready on the server — use Download to save it on this device':'Not on this device'));
     }
     function updateDlCards(){
@@ -772,6 +793,9 @@
       } else if(s.state==='failed'){
         showToast('Download failed'+(s.error?': '+s.error:'')+' — use Download in the menu to retry.',null);
         hideToastSoon(4500);
+      } else if(s.state==='ready'){
+        showToast('Ready on the server — use Download in the menu to save it on this device.',null);
+        hideToastSoon(4200);
       } else {
         showToast('Not downloaded on this device (0%) — use Download in the menu to save it here.',null);
         hideToastSoon(4200);
