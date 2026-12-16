@@ -1,0 +1,9 @@
+services:
+  jellyfin-tls:
+    image: nginx:alpine
+    container_name: jellyfin-tls
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ../config/cert:/etc/nginx/certs:ro
