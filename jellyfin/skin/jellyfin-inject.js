@@ -456,6 +456,7 @@
   (function(){
     if(window.__ytDlHooked) return; window.__ytDlHooked=true;
     var DIR_NAME='yt-offline';
+    var ytSaveProgress={};
     function vidFromItem(it){
       if(!it) return '';
       if(it.ProviderIds && it.ProviderIds.youtube) return it.ProviderIds.youtube;
@@ -553,6 +554,7 @@
                   return writable.write(r.value).then(function(){
                     got+=r.value.byteLength;
                     var pct=total?Math.max(0,Math.min(100,got*100/total)):null;
+                    if(pct!=null){ ytSaveProgress[vid]=Math.floor(pct); if(typeof updateDlCards==='function'){ try{ updateDlCards(); }catch(e){} } }
                     showToast('Saving on this device… '+mb(got)+(total?' of '+mb(total):''), pct);
                     return pump();
                   });
@@ -583,10 +585,13 @@
         });
       }).then(function(meta){
         try { navigator.storage.persist && navigator.storage.persist(); } catch(e){}
+        delete ytSaveProgress[vid];
+        if(typeof refreshDlSaved==='function') refreshDlSaved();
+        if(typeof updateDlCards==='function') updateDlCards();
         showToast('Saved on this device: '+meta.title, 100); hideToastSoon(3200);
         refreshDeviceButton();
         return true;
-      })['catch'](function(err){ fail(err); return false; });
+      })['catch'](function(err){ delete ytSaveProgress[vid]; fail(err); return false; });
     }
     /* Save a real file into the browser's Downloads folder (the earlier behaviour). */
     function saveToFile(vid){
@@ -665,6 +670,192 @@
       });
     }
     refreshDeviceButton();
+    /* ---------- downloads page: device check + progress ---------- */
+    var YT_DL_LIB='7fc6210a85b15ae86be2948a98007a0e';
+    var ytDlItems={}, ytDlInfo={}, ytDlStatus={}, ytDlSaved={}, ytDlSavedTs=0;
+    function ytDlRoute(){ return (location.hash||'').toLowerCase().indexOf(YT_DL_LIB)>=0; }
+    function ytDlHashItemId(){ var m=/[?&]id=([0-9a-fA-F]{32})/.exec(location.hash||''); return m?m[1]:''; }
+    function refreshDlSaved(){
+      listSaved().then(function(items){
+        var m={}; items.forEach(function(it){ if(it&&it.videoId) m[it.videoId]=it; });
+        ytDlSaved=m; ytDlSavedTs=Date.now();
+      })['catch'](function(){});
+    }
+    function ytDlItemInfo(itemId){
+      if(ytDlInfo[itemId]) return Promise.resolve(ytDlInfo[itemId]);
+      if(!ytDlItems[itemId]){
+        var p=ApiClient.getItem(ApiClient.getCurrentUserId(), itemId).then(function(it){
+          var path=(it&&it.Path)||'';
+          var isDl=/\/uploads\/youtube_saved\//i.test(path);
+          var info={id:itemId,item:it,isDl:isDl,vid:isDl?vidFromItem(it):'',title:(it&&it.Name)||'',path:path};
+          if(isDl){ ytDlInfo[itemId]=info; }
+          return info;
+        })['catch'](function(){ return {id:itemId,isDl:false,vid:'',title:'',path:''}; });
+        ytDlItems[itemId]=p;
+      }
+      return ytDlItems[itemId];
+    }
+    function ytDlStatusFor(vid){
+      var s=ytDlStatus[vid];
+      var now=Date.now();
+      if(!s){ s={state:'absent',pct:0,ts:0,loading:false,error:''}; ytDlStatus[vid]=s; }
+      if(!s.loading && now-s.ts>1500){
+        s.loading=true; s.ts=now;
+        fetchJson(ApiClient.getUrl('YouTubeSync/download-status/'+vid)).then(function(job){
+          s.loading=false; s.ts=Date.now(); s.error=job.error||'';
+          if(job.state==='preparing'||job.state==='queued'){
+            s.state=job.state;
+            if(job.estimatedBytes>0){
+              var done=Math.max(0,Math.min(job.progressBytes||0,job.estimatedBytes));
+              s.pct=Math.max(0,Math.min(99,Math.floor(done*100/job.estimatedBytes)));
+            } else { s.pct=null; s.bytes=job.progressBytes||0; }
+          } else if(job.state==='failed'){ s.state='failed'; s.pct=0; }
+          else if(job.state==='ready'){ s.state='ready'; s.pct=0; }
+          else { s.state='absent'; s.pct=0; }
+          try{ updateDlCards(); }catch(e){}
+        })['catch'](function(){
+          s.loading=false; s.ts=Date.now(); s.state='absent'; s.pct=0; s.error='';
+          try{ updateDlCards(); }catch(e){}
+        });
+      }
+      return s;
+    }
+    function ytDlRenderCard(card, vid, savedMeta){
+      card.classList.add('yt-dl-card');
+      card.setAttribute('data-yt-dl-vid',vid);
+      var holder=card.querySelector('.cardScalable')||card;
+      var overlay=holder.querySelector('.yt-dl-card-overlay');
+      var badge=holder.querySelector('.yt-dl-card-saved');
+      if(savedMeta){
+        card.classList.remove('yt-dl-card-blocked');
+        if(overlay) overlay.remove();
+        if(!badge){ badge=document.createElement('div'); badge.className='yt-dl-card-saved'; badge.textContent='On this device'; holder.appendChild(badge); }
+        return;
+      }
+      card.classList.add('yt-dl-card-blocked');
+      if(badge) badge.remove();
+      if(!overlay){
+        overlay=document.createElement('div'); overlay.className='yt-dl-card-overlay';
+        overlay.innerHTML='<div class="yt-dl-card-pct"></div><div class="yt-dl-card-bar"><div class="yt-dl-card-fill"></div></div>';
+        holder.appendChild(overlay);
+      }
+      var sp=ytSaveProgress[vid];
+      var s=(sp!=null)?{state:'saving',pct:sp}:ytDlStatusFor(vid);
+      var pct=(s.pct==null)?null:s.pct;
+      overlay.querySelector('.yt-dl-card-pct').textContent=(pct==null?'…':(pct+'%'));
+      overlay.querySelector('.yt-dl-card-fill').style.width=(pct==null?12:Math.max(0,Math.min(100,pct)))+'%';
+      overlay.title=(s.state==='preparing'||s.state==='saving')?'Downloading — not playable until saved on this device':(s.state==='failed'?'Download failed':(s.state==='ready'?'Ready on the server — use Download to save it on this device':'Not on this device'));
+    }
+    function updateDlCards(){
+      if(!ytDlRoute()) return;
+      if(Date.now()-ytDlSavedTs>3000) refreshDlSaved();
+      var cards=document.querySelectorAll('.card[data-id]');
+      for(var i=0;i<cards.length;i++){
+        (function(card){
+          var id=card.getAttribute('data-id')||'';
+          if(!/^[0-9a-fA-F]{32}$/.test(id)) return;
+          ytDlItemInfo(id).then(function(info){
+            if(!info.isDl || !info.vid) return;
+            ytDlRenderCard(card, info.vid, ytDlSaved[info.vid]);
+          })['catch'](function(){});
+        })(cards[i]);
+      }
+    }
+    function ytDlBlockedMessage(vid){
+      var sp=ytSaveProgress[vid];
+      var s=(sp!=null)?{state:'saving',pct:sp}:(ytDlStatus[vid]||{state:'absent',pct:0,error:''});
+      if(s.state==='preparing'||s.state==='queued'||s.state==='saving'){
+        var pct=(s.pct==null?'…':(s.pct+'%'));
+        ytDlStatusFor(vid);
+        showToast('Still downloading — '+pct+' — playable here once it is saved on this device.',null);
+        hideToastSoon(4200);
+      } else if(s.state==='failed'){
+        showToast('Download failed'+(s.error?': '+s.error:'')+' — use Download in the menu to retry.',null);
+        hideToastSoon(4500);
+      } else {
+        showToast('Not downloaded on this device (0%) — use Download in the menu to save it here.',null);
+        hideToastSoon(4200);
+      }
+    }
+    function ytDlPlayOrBlock(info, ev){
+      if(ev){
+        ev.preventDefault(); ev.stopPropagation();
+        if(ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+      }
+      if(!info || !info.vid) return;
+      var meta=ytDlSaved[info.vid];
+      if(meta){ playSaved(meta); return; }
+      ytDlStatusFor(info.vid);
+      ytDlBlockedMessage(info.vid);
+    }
+    document.addEventListener('click', function(e){
+      try{
+        var t=e.target;
+        if(!t || !t.closest) return;
+        var card=t.closest('.card[data-id]');
+        var act=t.closest('.cardOverlayButton, .cardOverlayFab-primary, [role="menuitem"]');
+        var actText=act?((act.title||'')+' '+(act.getAttribute('aria-label')||'')+' '+(act.innerText||'')).toLowerCase():'';
+        var isPlay=act && (act.classList.contains('cardOverlayFab-primary') || /(^|[^a-z])play([^a-z]|$)/.test(actText));
+        if(card && isPlay && ytDlRoute()){
+          var vid=card.getAttribute('data-yt-dl-vid');
+          if(vid){ ytDlPlayOrBlock({vid:vid},e); return; }
+          var cid=card.getAttribute('data-id')||'';
+          if(/^[0-9a-fA-F]{32}$/.test(cid)){
+            e.preventDefault(); e.stopPropagation(); if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+            ytDlItemInfo(cid).then(function(info){ if(info.isDl && info.vid) ytDlPlayOrBlock(info,null); });
+          }
+          return;
+        }
+        if(ytDlRoute()){
+          var allBtn=t.closest('.btnPlayAll, button, a');
+          if(allBtn){
+            var atxt=((allBtn.innerText||'')+' '+(allBtn.getAttribute('aria-label')||'')+' '+(allBtn.title||'')).trim().toLowerCase();
+            if(atxt==='play all' || atxt.indexOf('play all')===0){
+              e.preventDefault(); e.stopPropagation(); if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+              showToast('Pick a downloaded video to play from this device — items that are not saved here stay locked.',null);
+              hideToastSoon(4200);
+              return;
+            }
+          }
+          var menu=t.closest('[role="menuitem"]');
+          if(menu){
+            var mtxt=((menu.innerText||'')||'').trim().toLowerCase();
+            if(mtxt==='play' || mtxt.indexOf('play all from here')===0){
+              e.preventDefault(); e.stopPropagation(); if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+              showToast('Pick a downloaded video to play from this device — items that are not saved here stay locked.',null);
+              hideToastSoon(4200);
+              return;
+            }
+          }
+        }
+        var detailBtn=t.closest('.btnPlay');
+        if(detailBtn){
+          var did=ytDlHashItemId();
+          if(did){
+            var info=ytDlInfo[did];
+            if(info && info.isDl && info.vid){ ytDlPlayOrBlock(info,e); return; }
+          }
+        }
+      }catch(err){}
+    }, true);
+    document.addEventListener('dblclick', function(e){
+      try{
+        if(!ytDlRoute()) return;
+        var t=e.target;
+        var card=t && t.closest?t.closest('.card[data-id]'):null;
+        if(!card) return;
+        var vid=card.getAttribute('data-yt-dl-vid');
+        if(vid){ ytDlPlayOrBlock({vid:vid},e); }
+      }catch(err){}
+    }, true);
+    refreshDlSaved();
+    setInterval(function(){
+      try{
+        var did=ytDlHashItemId();
+        if(did) ytDlItemInfo(did);
+        updateDlCards();
+      }catch(e){}
+    }, 500);
     try {
       if('serviceWorker' in navigator){
         navigator.serviceWorker.register('/YouTubeSync/sw.js',{scope:'/YouTubeSync/offline'}).then(function(reg){ if(reg && reg.update) reg.update(); })['catch'](function(){});

@@ -71,7 +71,7 @@ h1, h2, h3, .sectionTitle, .itemName, .pageTitle {
 }
 .MuiAppBar-root::before { display: none !important; }
 
-.MuiAppBar-root > .MuiToolbar-root {
+.MuiAppBar-root &gt; .MuiToolbar-root {
   position: relative;
   height: 40px !important;
   min-height: 40px !important;
@@ -102,7 +102,7 @@ h1, h2, h3, .sectionTitle, .itemName, .pageTitle {
 
 /* home item reads "Watch Now" (the ref's first nav item). The anchor's own
    text node is the server name; kill it with font-size:0 and draw the label. */
-.MuiAppBar-root .MuiStack-root > a:first-child {
+.MuiAppBar-root .MuiStack-root &gt; a:first-child {
   position: static !important;
   width: auto !important;
   height: 34px !important;
@@ -117,9 +117,9 @@ h1, h2, h3, .sectionTitle, .itemName, .pageTitle {
   background: transparent !important;
   transition: background .18s var(--tv-ease);
 }
-.MuiAppBar-root .MuiStack-root > a:first-child img { display: none !important; }
-.MuiAppBar-root .MuiStack-root > a:first-child::before { display: none !important; }
-.MuiAppBar-root .MuiStack-root > a:first-child::after {
+.MuiAppBar-root .MuiStack-root &gt; a:first-child img { display: none !important; }
+.MuiAppBar-root .MuiStack-root &gt; a:first-child::before { display: none !important; }
+.MuiAppBar-root .MuiStack-root &gt; a:first-child::after {
   content: "Watch Now";
   font-family: var(--tv-font);
   font-size: 14.5px;
@@ -131,10 +131,10 @@ h1, h2, h3, .sectionTitle, .itemName, .pageTitle {
 }
 /* on the home screen "Watch Now" is the current section: opaque white pill
    (HIG: only the selected item is opaque). Library pages mark their own tab. */
-body.tv-route-home .MuiAppBar-root .MuiStack-root > a:first-child {
+body.tv-route-home .MuiAppBar-root .MuiStack-root &gt; a:first-child {
   background: #fff !important;
 }
-body.tv-route-home .MuiAppBar-root .MuiStack-root > a:first-child::after {
+body.tv-route-home .MuiAppBar-root .MuiStack-root &gt; a:first-child::after {
   color: #0a0a0a !important;
 }
 
@@ -270,8 +270,8 @@ body:not(:has(.homeSectionsContainer)) .page.mainAnimatedPage { padding-top: 14p
 
 /* Detail pages carry real fanart, but it lives in .backdropContainer at
    z-index:-1 and BOTH html/body paint var(--tv-ink) opaque, so the art was
-   buried (plain black header). Note .libraryDocument IS <body> and
-   .layout-desktop IS <html> — descendant selectors silently never matched. */
+   buried (plain black header). Note .libraryDocument IS &lt;body&gt; and
+   .layout-desktop IS &lt;html&gt; — descendant selectors silently never matched. */
 body.libraryDocument.tv-page-detail { background: transparent !important; }
 body.tv-page-detail .backgroundContainer.withBackdrop {
   background-color: transparent !important; opacity: 1 !important;
@@ -637,7 +637,7 @@ body:has(.searchFields) .sectionTitle {
   text-align: left !important;
   padding-top: .2em;
 }
-.searchSuggestionsList > div { display: contents !important; }
+.searchSuggestionsList &gt; div { display: contents !important; }
 .searchSuggestionsList a.button-link {
   display: inline-flex !important;
   align-items: center !important;
@@ -697,9 +697,9 @@ body:has(.searchFields) .MuiAppBar-root .MuiIconButton-root[aria-label="Search"]
 }
 
 /* destinations reached from the More menu (Music, Playlists, Live TV) carry no
-   marker in Jellyfin's DOM — the File Transformation script tags <body> with
+   marker in Jellyfin's DOM — the File Transformation script tags &lt;body&gt; with
    .tv-route-more on those routes so the More tab can show as current */
-body.tv-route-more .MuiAppBar-root .MuiStack-root > button:last-child {
+body.tv-route-more .MuiAppBar-root .MuiStack-root &gt; button:last-child {
   background: #fff !important;
   color: #0a0a0a !important;
   font-weight: 600 !important;
@@ -708,7 +708,7 @@ body.tv-route-more .MuiAppBar-root .MuiStack-root > button:last-child {
 /* ---------- library pages: the second toolbar inside the same AppBar ----------
    Jellyfin renders "Shows / Play All / filter" as a second .MuiToolbar-root in
    the nav AppBar. Under a fixed 40px bar it spills out and lands on the posters. */
-.MuiAppBar-root > .MuiToolbar-root:not(:has(a)) {
+.MuiAppBar-root &gt; .MuiToolbar-root:not(:has(a)) {
   position: absolute !important;
   /* left-aligned to the content gutter: the AppBar is centred with a
      transform, so offset from its own centre in viewport units */
@@ -728,7 +728,7 @@ body.tv-route-more .MuiAppBar-root .MuiStack-root > button:last-child {
   backdrop-filter: blur(26px) saturate(150%);
   overflow: hidden;
 }
-.MuiAppBar-root > .MuiToolbar-root:not(:has(a)) .MuiButtonBase-root {
+.MuiAppBar-root &gt; .MuiToolbar-root:not(:has(a)) .MuiButtonBase-root {
   color: rgba(255,255,255,.82) !important;
   font-size: 14.5px !important;
   font-weight: 500 !important;
@@ -737,11 +737,11 @@ body.tv-route-more .MuiAppBar-root .MuiStack-root > button:last-child {
   height: 40px !important;
   min-height: 0 !important;
 }
-.MuiAppBar-root > .MuiToolbar-root:not(:has(a)) .MuiButtonBase-root:hover {
+.MuiAppBar-root &gt; .MuiToolbar-root:not(:has(a)) .MuiButtonBase-root:hover {
   background: rgba(255,255,255,.10) !important;
   color: #fff !important;
 }
-.MuiAppBar-root > .MuiToolbar-root:not(:has(a)) .MuiTypography-root {
+.MuiAppBar-root &gt; .MuiToolbar-root:not(:has(a)) .MuiTypography-root {
   font-size: 15px !important;
   font-weight: 600 !important;
   letter-spacing: -0.01em !important;
@@ -753,37 +753,37 @@ body:has(.MuiAppBar-root .MuiChip-root) .page.mainAnimatedPage {
 }
 
 /* segmented groups in the library toolbar: one pill, no per-button radii */
-.MuiAppBar-root > .MuiToolbar-root:not(:has(a)) .MuiButtonGroup-root {
+.MuiAppBar-root &gt; .MuiToolbar-root:not(:has(a)) .MuiButtonGroup-root {
   border-radius: 0 !important;
   background: transparent !important;   /* the toolbar capsule is the only surface */
   overflow: visible;
   display: inline-flex !important;
   align-items: center !important;
 }
-.MuiAppBar-root > .MuiToolbar-root:not(:has(a)) .MuiButtonGroup-root + .MuiButtonGroup-root,
-.MuiAppBar-root > .MuiToolbar-root:not(:has(a)) .MuiStack-root > * + * {
+.MuiAppBar-root &gt; .MuiToolbar-root:not(:has(a)) .MuiButtonGroup-root + .MuiButtonGroup-root,
+.MuiAppBar-root &gt; .MuiToolbar-root:not(:has(a)) .MuiStack-root &gt; * + * {
   border-left: 1px solid rgba(255,255,255,.10) !important;
 }
-.MuiAppBar-root > .MuiToolbar-root:not(:has(a)) .MuiButtonGroup-root > .MuiButtonBase-root {
+.MuiAppBar-root &gt; .MuiToolbar-root:not(:has(a)) .MuiButtonGroup-root &gt; .MuiButtonBase-root {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
 }
-.MuiAppBar-root > .MuiToolbar-root:not(:has(a)) .MuiButtonGroup-root > .MuiButtonBase-root {
+.MuiAppBar-root &gt; .MuiToolbar-root:not(:has(a)) .MuiButtonGroup-root &gt; .MuiButtonBase-root {
   border-radius: 0 !important;
   padding: 0 8px !important;
   min-width: 36px !important;
   color: rgba(255,255,255,.78) !important;
   border-color: rgba(255,255,255,.10) !important;   /* kill the cyan group dividers */
 }
-.MuiAppBar-root > .MuiToolbar-root:not(:has(a)) .MuiButtonGroup-root > .MuiButtonBase-root .MuiSvgIcon-root {
+.MuiAppBar-root &gt; .MuiToolbar-root:not(:has(a)) .MuiButtonGroup-root &gt; .MuiButtonBase-root .MuiSvgIcon-root {
   display: block !important;
   visibility: visible !important;
   opacity: 1 !important;
   fill: rgba(255,255,255,.78) !important;
 }
-.MuiAppBar-root > .MuiToolbar-root:not(:has(a)) .MuiSvgIcon-root { font-size: 18px !important; }
-.MuiAppBar-root > .MuiToolbar-root:not(:has(a)) .MuiChip-root {
+.MuiAppBar-root &gt; .MuiToolbar-root:not(:has(a)) .MuiSvgIcon-root { font-size: 18px !important; }
+.MuiAppBar-root &gt; .MuiToolbar-root:not(:has(a)) .MuiChip-root {
   background: rgba(255,255,255,.16) !important;
   color: rgba(255,255,255,.9) !important;
   border-radius: var(--tv-pill) !important;
@@ -803,8 +803,8 @@ body:has(.MuiAppBar-root .MuiChip-root) .page.mainAnimatedPage {
 /* active items stop painting their own background — the indicator does it */
 .MuiAppBar-root .MuiStack-root a.MuiButton-textPrimary,
 .MuiAppBar-root .MuiStack-root button.MuiButton-textPrimary,
-body.tv-route-home .MuiAppBar-root .MuiStack-root > a:first-child,
-body.tv-route-more .MuiAppBar-root .MuiStack-root > button:last-child {
+body.tv-route-home .MuiAppBar-root .MuiStack-root &gt; a:first-child,
+body.tv-route-more .MuiAppBar-root .MuiStack-root &gt; button:last-child {
   background: transparent !important;
   color: #0a0a0a !important;
   box-shadow: none !important;
@@ -812,7 +812,7 @@ body.tv-route-more .MuiAppBar-root .MuiStack-root > button:last-child {
 /* the pointer is usually still resting on the tab that was just clicked, so
    the :hover variants must be cleared as well or the item repaints itself */
 /* the active item owns its pill now: hovering it must not clear it */
-body.tv-route-home .MuiAppBar-root .MuiStack-root > a:first-child::after { color: #0a0a0a !important; }
+body.tv-route-home .MuiAppBar-root .MuiStack-root &gt; a:first-child::after { color: #0a0a0a !important; }
 
 /* selection colour follows the pill, not the router:
    while the pill is in flight the old label must already be white */
@@ -832,8 +832,8 @@ body.tv-route-home .MuiAppBar-root .MuiStack-root > a:first-child::after { color
    Geometry-based indicators could not survive route latency: they landed before
    the tab's final rect existed. Each item now owns its capsule. */
 .MuiAppBar-root .MuiStack-root { align-items: center !important; }
-.MuiAppBar-root .MuiStack-root > a,
-.MuiAppBar-root .MuiStack-root > button {
+.MuiAppBar-root .MuiStack-root &gt; a,
+.MuiAppBar-root .MuiStack-root &gt; button {
   height: 34px !important;
   min-height: 34px !important;
   border-radius: 980px !important;
@@ -842,95 +842,95 @@ body.tv-route-home .MuiAppBar-root .MuiStack-root > a:first-child::after { color
   transition: color .12s linear !important;   /* background flips instantly: no fade */
 }
 /* selected — or tapped and waiting for the route */
-.MuiAppBar-root .MuiStack-root > a.MuiButton-textPrimary,
-.MuiAppBar-root .MuiStack-root > button.MuiButton-textPrimary,
-body.tv-route-home .MuiAppBar-root .MuiStack-root > a:first-child,
-body.tv-route-more .MuiAppBar-root .MuiStack-root > button:last-child,
-.MuiAppBar-root .MuiStack-root > a.tv-tap,
-.MuiAppBar-root .MuiStack-root > button.tv-tap {
+.MuiAppBar-root .MuiStack-root &gt; a.MuiButton-textPrimary,
+.MuiAppBar-root .MuiStack-root &gt; button.MuiButton-textPrimary,
+body.tv-route-home .MuiAppBar-root .MuiStack-root &gt; a:first-child,
+body.tv-route-more .MuiAppBar-root .MuiStack-root &gt; button:last-child,
+.MuiAppBar-root .MuiStack-root &gt; a.tv-tap,
+.MuiAppBar-root .MuiStack-root &gt; button.tv-tap {
   background: #fff !important;
   color: #0a0a0a !important;
   box-shadow: none !important;
 }
-body.tv-route-home .MuiAppBar-root .MuiStack-root > a:first-child::after { color: #0a0a0a !important; }
-.MuiAppBar-root .MuiStack-root > a.tv-tap::after { color: #0a0a0a !important; }
+body.tv-route-home .MuiAppBar-root .MuiStack-root &gt; a:first-child::after { color: #0a0a0a !important; }
+.MuiAppBar-root .MuiStack-root &gt; a.tv-tap::after { color: #0a0a0a !important; }
 
 /* while a tap is pending, the tapped item is the only thing highlighted:
    the old tab keeps its active class until the route flips, which otherwise
    leaves two white pills for a beat */
-body.tv-tap-pending .MuiAppBar-root .MuiStack-root > a,
-body.tv-tap-pending .MuiAppBar-root .MuiStack-root > button {
+body.tv-tap-pending .MuiAppBar-root .MuiStack-root &gt; a,
+body.tv-tap-pending .MuiAppBar-root .MuiStack-root &gt; button {
   background: transparent !important;
   color: rgba(255,255,255,.78) !important;
 }
-body.tv-tap-pending .MuiAppBar-root .MuiStack-root > a.tv-tap,
-body.tv-tap-pending .MuiAppBar-root .MuiStack-root > button.tv-tap {
+body.tv-tap-pending .MuiAppBar-root .MuiStack-root &gt; a.tv-tap,
+body.tv-tap-pending .MuiAppBar-root .MuiStack-root &gt; button.tv-tap {
   background: #fff !important;
   color: #0a0a0a !important;
 }
-body.tv-tap-pending .MuiAppBar-root .MuiStack-root > a:first-child::after { color: rgba(255,255,255,.64) !important; }
-body.tv-tap-pending .MuiAppBar-root .MuiStack-root > a.tv-tap::after { color: #0a0a0a !important; }
+body.tv-tap-pending .MuiAppBar-root .MuiStack-root &gt; a:first-child::after { color: rgba(255,255,255,.64) !important; }
+body.tv-tap-pending .MuiAppBar-root .MuiStack-root &gt; a.tv-tap::after { color: #0a0a0a !important; }
 
 /* no hover state on the nav: these pin the look so MUI's own :hover
    background/colour can never paint. Not a hover effect — the opposite. */
 /* :where() drops the :not() specificity so the selected-state rules below
    (which use body-class selectors at equal specificity) still win */
-.MuiAppBar-root .MuiStack-root > a:hover:where(:not(.MuiButton-textPrimary)):where(:not(.tv-tap)),
-.MuiAppBar-root .MuiStack-root > button:hover:where(:not(.MuiButton-textPrimary)):where(:not(.tv-tap)) {
+.MuiAppBar-root .MuiStack-root &gt; a:hover:where(:not(.MuiButton-textPrimary)):where(:not(.tv-tap)),
+.MuiAppBar-root .MuiStack-root &gt; button:hover:where(:not(.MuiButton-textPrimary)):where(:not(.tv-tap)) {
   background-color: transparent !important;
   color: rgba(255,255,255,.78) !important;
 }
 /* selected items keep their pill while hovered — Watch Now is selected through
    a body class, not MUI's textPrimary, so the rule above used to strip it */
-body.tv-route-home .MuiAppBar-root .MuiStack-root > a:first-child,
-body.tv-route-home .MuiAppBar-root .MuiStack-root > a:first-child:hover {
+body.tv-route-home .MuiAppBar-root .MuiStack-root &gt; a:first-child,
+body.tv-route-home .MuiAppBar-root .MuiStack-root &gt; a:first-child:hover {
   background: #fff !important; color: #0a0a0a !important;
 }
-body.tv-route-home .MuiAppBar-root .MuiStack-root > a:first-child::after { color: #0a0a0a !important; }
-body.tv-route-more .MuiAppBar-root .MuiStack-root > button:last-child,
-body.tv-route-more .MuiAppBar-root .MuiStack-root > button:last-child:hover {
+body.tv-route-home .MuiAppBar-root .MuiStack-root &gt; a:first-child::after { color: #0a0a0a !important; }
+body.tv-route-more .MuiAppBar-root .MuiStack-root &gt; button:last-child,
+body.tv-route-more .MuiAppBar-root .MuiStack-root &gt; button:last-child:hover {
   background: #fff !important; color: #0a0a0a !important;
 }
-.MuiAppBar-root .MuiStack-root > a.MuiButton-textPrimary:hover,
-.MuiAppBar-root .MuiStack-root > button.MuiButton-textPrimary:hover,
-.MuiAppBar-root .MuiStack-root > a.tv-tap:hover,
-.MuiAppBar-root .MuiStack-root > button.tv-tap:hover {
+.MuiAppBar-root .MuiStack-root &gt; a.MuiButton-textPrimary:hover,
+.MuiAppBar-root .MuiStack-root &gt; button.MuiButton-textPrimary:hover,
+.MuiAppBar-root .MuiStack-root &gt; a.tv-tap:hover,
+.MuiAppBar-root .MuiStack-root &gt; button.tv-tap:hover {
   background-color: #fff !important; color: #0a0a0a !important;
 }
-.MuiAppBar-root .MuiStack-root > a.MuiButton-textPrimary:hover,
-.MuiAppBar-root .MuiStack-root > button.MuiButton-textPrimary:hover,
-.MuiAppBar-root .MuiStack-root > a.tv-tap:hover,
-.MuiAppBar-root .MuiStack-root > button.tv-tap:hover {
+.MuiAppBar-root .MuiStack-root &gt; a.MuiButton-textPrimary:hover,
+.MuiAppBar-root .MuiStack-root &gt; button.MuiButton-textPrimary:hover,
+.MuiAppBar-root .MuiStack-root &gt; a.tv-tap:hover,
+.MuiAppBar-root .MuiStack-root &gt; button.tv-tap:hover {
   background-color: #fff !important;
   color: #0a0a0a !important;
 }
 
 /* the route-flag pills (home / More) outrank the pending rule, so suppress
    them explicitly while a tap is in flight */
-body.tv-tap-pending.tv-route-home .MuiAppBar-root .MuiStack-root > a:first-child,
-body.tv-tap-pending.tv-route-more .MuiAppBar-root .MuiStack-root > button:last-child {
+body.tv-tap-pending.tv-route-home .MuiAppBar-root .MuiStack-root &gt; a:first-child,
+body.tv-tap-pending.tv-route-more .MuiAppBar-root .MuiStack-root &gt; button:last-child {
   background: transparent !important;
   color: rgba(255,255,255,.78) !important;
 }
-body.tv-tap-pending.tv-route-home .MuiAppBar-root .MuiStack-root > a:first-child::after { color: rgba(255,255,255,.64) !important; }
-body.tv-tap-pending.tv-route-home .MuiAppBar-root .MuiStack-root > a:first-child.tv-tap,
-body.tv-tap-pending.tv-route-more .MuiAppBar-root .MuiStack-root > button:last-child.tv-tap {
+body.tv-tap-pending.tv-route-home .MuiAppBar-root .MuiStack-root &gt; a:first-child::after { color: rgba(255,255,255,.64) !important; }
+body.tv-tap-pending.tv-route-home .MuiAppBar-root .MuiStack-root &gt; a:first-child.tv-tap,
+body.tv-tap-pending.tv-route-more .MuiAppBar-root .MuiStack-root &gt; button:last-child.tv-tap {
   background: #fff !important;
   color: #0a0a0a !important;
 }
-body.tv-tap-pending.tv-route-home .MuiAppBar-root .MuiStack-root > a:first-child.tv-tap::after { color: #0a0a0a !important; }
+body.tv-tap-pending.tv-route-home .MuiAppBar-root .MuiStack-root &gt; a:first-child.tv-tap::after { color: #0a0a0a !important; }
 
 /* MUI paints a ripple + focus overlay on click; against a white pill that reads
    as the capsule slowly turning grey. Remove it outright. */
 .MuiAppBar-root .MuiTouchRipple-root { display: none !important; }
-.MuiAppBar-root .MuiStack-root > a,
-.MuiAppBar-root .MuiStack-root > button {
+.MuiAppBar-root .MuiStack-root &gt; a,
+.MuiAppBar-root .MuiStack-root &gt; button {
   -webkit-tap-highlight-color: transparent !important;
 }
-.MuiAppBar-root .MuiStack-root > a:focus,
-.MuiAppBar-root .MuiStack-root > button:focus,
-.MuiAppBar-root .MuiStack-root > a:focus-visible,
-.MuiAppBar-root .MuiStack-root > button:focus-visible {
+.MuiAppBar-root .MuiStack-root &gt; a:focus,
+.MuiAppBar-root .MuiStack-root &gt; button:focus,
+.MuiAppBar-root .MuiStack-root &gt; a:focus-visible,
+.MuiAppBar-root .MuiStack-root &gt; button:focus-visible {
   outline: none !important;
 }
 
@@ -1013,7 +1013,7 @@ body.tv-login .backgroundContainer.withBackdrop {
 }
 body.tv-login .backdropImage { display: none !important; }
 
-/* ---------- cast & crew ----------
+/* ---------- cast &amp; crew ----------
    Jellyfin renders headshots as .cardImageContainer backgrounds inside a
    .cardPadder; the old round-avatar rule turned 160x240 portraits into ellipses.
    Names are anchors in the markup and were inheriting the skin's link blue. */
@@ -1031,16 +1031,16 @@ body.tv-login .backdropImage { display: none !important; }
    capsule and cutting the last tabs. Keep one row; Jellyfin folds the tabs
    that no longer fit into More by itself. */
 .MuiAppBar-root .MuiToolbar-root { flex-wrap: nowrap !important; overflow: visible !important; }
-.MuiAppBar-root .MuiToolbar-root > .MuiStack-root {
+.MuiAppBar-root .MuiToolbar-root &gt; .MuiStack-root {
   flex: 1 1 auto !important; min-width: 0 !important;
   overflow-x: auto !important; overflow-y: hidden !important;
   scrollbar-width: none !important;
 }
-.MuiAppBar-root .MuiToolbar-root > .MuiStack-root::-webkit-scrollbar { display: none !important; }
-.MuiAppBar-root .MuiToolbar-root > .MuiStack-root > a,
-.MuiAppBar-root .MuiToolbar-root > .MuiStack-root > button { flex: 0 0 auto !important; }
-.MuiAppBar-root .MuiToolbar-root > .MuiBox-root { flex: 0 0 auto !important; }
-.MuiAppBar-root .MuiToolbar-root > .MuiBox-root:empty { display: none !important; }
+.MuiAppBar-root .MuiToolbar-root &gt; .MuiStack-root::-webkit-scrollbar { display: none !important; }
+.MuiAppBar-root .MuiToolbar-root &gt; .MuiStack-root &gt; a,
+.MuiAppBar-root .MuiToolbar-root &gt; .MuiStack-root &gt; button { flex: 0 0 auto !important; }
+.MuiAppBar-root .MuiToolbar-root &gt; .MuiBox-root { flex: 0 0 auto !important; }
+.MuiAppBar-root .MuiToolbar-root &gt; .MuiBox-root:empty { display: none !important; }
 
 /* ---------- YouTube series: flat, YouTube-style video wall (no seasons) ---------- */
 body.tv-yt-series .tv-yt-chips { display:flex; gap:10px; margin:2px 0 20px; }
@@ -1091,7 +1091,7 @@ body.tv-yt-series .tv-yt-sub {
   background: rgba(255,255,255,.035) !important; overflow: visible !important;
 }
 #YouTubeSyncConfigPage #sourcesList .listItem:hover { background: rgba(255,255,255,.06) !important; }
-#YouTubeSyncConfigPage #sourcesList .listItem > div {
+#YouTubeSyncConfigPage #sourcesList .listItem &gt; div {
   flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 5px;
 }
 #YouTubeSyncConfigPage .yt-src-thumb {
@@ -1169,3 +1169,13 @@ body.tv-yt-series .tv-yt-sub {
 
 .yt-dev-head { gap:10px; }
 a.yt-dev-close { text-decoration:none; display:inline-block; }
+
+/* downloads page: on-device state + progress */
+.yt-dl-card .cardScalable { position:relative; }
+.yt-dl-card-blocked .cardImageContainer img { opacity:.42; }
+.yt-dl-card-overlay { position:absolute; inset:0; z-index:2; pointer-events:none; display:flex; flex-direction:column; justify-content:flex-end; padding:8px; background:linear-gradient(180deg,rgba(0,0,0,.10) 35%,rgba(0,0,0,.72) 100%); }
+.yt-dl-card-pct { align-self:flex-end; font-size:12px; font-weight:700; color:#fff; background:rgba(0,0,0,.68); padding:2px 8px; border-radius:999px; margin-bottom:5px; line-height:1.5; }
+.yt-dl-card-bar { width:100%; height:4px; border-radius:2px; background:rgba(255,255,255,.28); overflow:hidden; }
+.yt-dl-card-fill { height:100%; background:#fff; width:0%; }
+.yt-dl-card-saved { position:absolute; left:8px; bottom:8px; z-index:2; pointer-events:none; font-size:11px; font-weight:600; color:#fff; background:rgba(0,0,0,.62); padding:2px 8px; border-radius:999px; }
+
