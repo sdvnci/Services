@@ -456,6 +456,7 @@
   (function(){
     if(window.__ytDlHooked) return; window.__ytDlHooked=true;
     var DIR_NAME='yt-offline';
+    var YTDL_VER='6';
     var ytSaveProgress={};
     var ytDlSaving={};
     var ytDlResumed={};
@@ -486,7 +487,10 @@
     function fetchJson(url){
       return fetch(url,{headers:authHeaders()}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); });
     }
-    function fail(err){ showToast('Download failed: '+(err && err.message ? err.message : String(err)), null); hideToastSoon(6000); }
+    function reportDlError(msg){
+      try{ fetch('/YouTubeSync/client-log?msg='+encodeURIComponent('v'+YTDL_VER+' '+msg+' | '+location.origin+location.pathname+' | '+(navigator.userAgent||'')),{method:'POST',keepalive:true})['catch'](function(){}); }catch(e){}
+    }
+    function fail(err){ var m=(err && err.message ? err.message : String(err)); reportDlError(m); showToast('Download failed: '+m, null); hideToastSoon(8000); }
     function opfsSupported(){ return !!(navigator.storage && navigator.storage.getDirectory); }
     function opfsDir(){
       return navigator.storage.getDirectory().then(function(root){ return root.getDirectoryHandle(DIR_NAME,{create:true}); });
@@ -540,6 +544,18 @@
         return ApiClient.getUrl('YouTubeSync/download-file/'+vid,{exp:link.exp,sig:link.sig});
       });
     }
+    function ytDlFetchFile(vid){
+      var direct=ApiClient.getUrl('YouTubeSync/download-file/'+vid);
+      return fetch(direct,{headers:authHeaders()}).then(function(resp){
+        if(resp.ok) return resp;
+        return resp.text().then(function(t){
+          return getSignedFileUrl(vid).then(function(u){ return fetch(u,{headers:authHeaders()}); }).then(function(r2){
+            if(r2.ok) return r2;
+            return r2.text().then(function(t2){ throw new Error('direct HTTP '+resp.status+' '+t.slice(0,100)+' / signed HTTP '+r2.status+' '+t2.slice(0,100)); });
+          });
+        });
+      });
+    }
     function saveToBrowser(vid, itemId, title){
       if(!opfsSupported()) return saveToFile(vid).then(function(){ return true; });
       if(ytDlSaving[vid]) return Promise.resolve(false);
@@ -547,8 +563,7 @@
       try{ localStorage.setItem('yt-dl-pending-'+vid, JSON.stringify({vid:vid,itemId:itemId||'',title:title||'',ts:Date.now()})); }catch(e){}
       showToast('Preparing download…', null);
       return waitPrepared(vid).then(function(job){
-        return fetch(ApiClient.getUrl('YouTubeSync/download-file/'+vid),{headers:authHeaders()}).then(function(resp){
-          if(!resp.ok) return resp.text().then(function(t){ throw new Error('HTTP '+resp.status+(t?' '+t.slice(0,160):'')); });
+        return ytDlFetchFile(vid).then(function(resp){
           var total=parseInt(resp.headers.get('content-length')||'0',10);
           return opfsDir().then(function(dir){
             return dir.getFileHandle(vid+'.mp4',{create:true}).then(function(fh){ return fh.createWritable(); }).then(function(writable){
@@ -602,7 +617,7 @@
     /* Save a real file into the browser's Downloads folder (the earlier behaviour). */
     function saveToFile(vid){
       showToast('Preparing download…', null);
-      return waitPrepared(vid).then(getSignedFileUrl).then(function(url){
+      return waitPrepared(vid).then(function(){ return getSignedFileUrl(vid); }).then(function(url){
         showToast('Starting file download…', 100);
         var a=document.createElement('a'); a.href=url; a.download=''; a.style.display='none';
         document.body.appendChild(a); a.click();
@@ -752,6 +767,15 @@
         if(!badge){ badge=document.createElement('div'); badge.className='yt-dl-card-saved'; badge.textContent='On this device'; holder.appendChild(badge); }
         return;
       }
+      var sp=ytSaveProgress[vid];
+      var s=(sp!=null)?{state:'saving',pct:sp}:ytDlStatusFor(vid);
+      if(!opfsSupported() && s.state==='ready'){
+        // Plain HTTP (LAN) has no OPFS; a prepared server copy is playable and Download saves a file.
+        card.classList.remove('yt-dl-card-blocked');
+        if(overlay) overlay.remove();
+        if(badge) badge.remove();
+        return;
+      }
       card.classList.add('yt-dl-card-blocked');
       if(badge) badge.remove();
       if(!overlay){
@@ -759,8 +783,6 @@
         overlay.innerHTML='<div class="yt-dl-card-pct"></div><div class="yt-dl-card-bar"><div class="yt-dl-card-fill"></div></div>';
         holder.appendChild(overlay);
       }
-      var sp=ytSaveProgress[vid];
-      var s=(sp!=null)?{state:'saving',pct:sp}:ytDlStatusFor(vid);
       var pct=(s.pct==null)?null:s.pct;
       var ready=(s.state==='ready');
       overlay.querySelector('.yt-dl-card-pct').textContent=ready?'Ready':(pct==null?'…':(pct+'%'));
@@ -802,6 +824,18 @@
       }
     }
     function ytDlPlayOrBlock(info, ev){
+      if(!opfsSupported()){
+        var cur=info && info.vid ? ytDlStatus[info.vid] : null;
+        if(cur && cur.state==='ready') return; // let Jellyfin play the prepared server copy
+        if(ev){
+          ev.preventDefault(); ev.stopPropagation();
+          if(ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+        }
+        if(!info || !info.vid) return;
+        ytDlStatusFor(info.vid);
+        ytDlBlockedMessage(info.vid);
+        return;
+      }
       if(ev){
         ev.preventDefault(); ev.stopPropagation();
         if(ev.stopImmediatePropagation) ev.stopImmediatePropagation();
@@ -825,12 +859,17 @@
           if(vid){ ytDlPlayOrBlock({vid:vid},e); return; }
           var cid=card.getAttribute('data-id')||'';
           if(/^[0-9a-fA-F]{32}$/.test(cid)){
-            e.preventDefault(); e.stopPropagation(); if(e.stopImmediatePropagation) e.stopImmediatePropagation();
-            ytDlItemInfo(cid).then(function(info){ if(info.isDl && info.vid) ytDlPlayOrBlock(info,null); });
+            if(opfsSupported()){
+              e.preventDefault(); e.stopPropagation(); if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+              ytDlItemInfo(cid).then(function(info){ if(info.isDl && info.vid) ytDlPlayOrBlock(info,null); });
+            } else {
+              var syncInfo=ytDlInfo[cid];
+              if(syncInfo && syncInfo.isDl && syncInfo.vid) ytDlPlayOrBlock(syncInfo,e);
+            }
           }
           return;
         }
-        if(ytDlRoute()){
+        if(ytDlRoute() && opfsSupported()){
           var allBtn=t.closest('.btnPlayAll, button, a');
           if(allBtn){
             var atxt=((allBtn.innerText||'')+' '+(allBtn.getAttribute('aria-label')||'')+' '+(allBtn.title||'')).trim().toLowerCase();
